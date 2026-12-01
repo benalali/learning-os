@@ -73,5 +73,5 @@ Critical and High block progression until fixed **and independently verified** b
 - Every record is sealed into `.claude/audits/chain.jsonl` with `scripts/audit/audit_chain.py append <file>`; CI runs `verify`.
 - A protective hook blocks editing sealed records in Claude Code sessions (Bash coverage is best effort).
 - CI runs `scripts/audit/check_append_only.py` against the PR base or push `before`, so records and chain lines can be added but never edited, removed or rewritten once pushed.
-- An audit is valid only if the orchestrator's before/after snapshot (`git status --porcelain`, `HEAD`, `git ls-remote origin`) shows no change made by the auditor; otherwise the report is discarded, the event is recorded as a finding, and the audit is re-run.
+- An audit is valid only if the orchestrator's before/after snapshot (`git status --porcelain --ignored`, `HEAD`, `git ls-remote origin`; actions through external connectors are outside this detection and are prevented only by spawning the named agent type) shows no change made by the auditor; otherwise the report is discarded, the event is recorded as a finding, and the audit is re-run.
 - The SHA-256 of each saved report is listed in the PR description; the Chief Auditor checks it against the auditor transcript at Gate B.

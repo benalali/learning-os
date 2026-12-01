@@ -16,8 +16,10 @@
 """
 from __future__ import annotations
 
+import json
 import re
 import subprocess
+from datetime import date
 import sys
 from pathlib import Path
 
@@ -35,6 +37,7 @@ VERDICTS = {"PASS", "CONDITIONAL PASS", "FAIL", "INCOMPLETE"}
 APPROVING = {"PASS", "CONDITIONAL PASS"}
 REQUIRED_FM = ["audit_id", "date", "gate", "scope", "reviewer", "implementer", "commit", "branch", "pr",
                "requirements", "files_examined", "tests_executed", "verdict"]
+RECORD_SUFFIXES = (".md", ".json", ".yaml", ".yml")
 REVIEW_DIRS = ["task-reviews", "daily-reviews", "phase-reviews", "security-reviews", "release-reviews"]
 AUDIT_ID_RE = re.compile(r"AUD-(TASK|DAY|PHASE|SEC|REL)-\d{4}")
 TASK_COLS = ["ID", "Description", "Priority", "Dependencies", "Agent", "Status",
@@ -113,6 +116,9 @@ def audit_records(root: Path) -> tuple[dict[str, tuple[Path, dict]], list[str]]:
             if not f.is_file() or f.name in {".gitkeep", "README.md"}:
                 continue
             rel = f.relative_to(root)
+            if f.suffix not in RECORD_SUFFIXES:  # case-sensitive on purpose: the chain only seals these
+                errs.append(f"{rel}: not a recognised record file (use {'/'.join(RECORD_SUFFIXES)}); it would not be sealed")
+                continue
             fm = front_matter(f.read_text(encoding="utf-8"))
             aid = fm.get("audit_id", "")
             if not aid:
@@ -128,9 +134,31 @@ def audit_records(root: Path) -> tuple[dict[str, tuple[Path, dict]], list[str]]:
 
 
 def role_tokens(name: str) -> set[str]:
-    """Role names in a reviewer/implementer field: split on separators and words like 'instance'."""
-    noise = {"re-verification", "instance", "acting", "as", "roles", "role", "and", "session", "claude"}
-    return {t for t in re.split(r"[\s/,()]+", name.strip().lower()) if t and t not in noise}
+    """Role names in a reviewer/implementer field: lower-case, '_' = '-', split on separators, minus filler words."""
+    noise = {"re-verification", "instance", "acting", "as", "roles", "role", "and", "the", "of"}
+    norm = name.strip().lower().replace("_", "-")
+    return {t for t in re.split(r"[\s/,()]+", norm) if t and t not in noise}
+
+
+def reviewer_role(name: str) -> str:
+    """The reviewer's role: the first token of the reviewer field (e.g. 'security-privacy-auditor')."""
+    toks = re.split(r"[\s/,()]+", name.strip().lower().replace("_", "-"))
+    return toks[0] if toks else ""
+
+
+def sealed_record_seq(root: Path) -> dict[str, int]:
+    """path -> chain seq for every sealed record (records not in the chain cannot complete a task)."""
+    chain = root / ".claude/audits/chain.jsonl"
+    out: dict[str, int] = {}
+    if chain.is_file():
+        for line in chain.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                try:
+                    e = json.loads(line)
+                    out[e["path"]] = int(e["seq"])
+                except (ValueError, KeyError, TypeError):
+                    continue  # audit_chain.py verify reports malformed lines
+    return out
 
 
 class GitError(Exception):
@@ -151,11 +179,34 @@ def range_added_files(root: Path, base: str) -> list[str]:
         rev = ["HEAD"]
     else:
         rev = [f"{base}..HEAD"]
-    res = subprocess.run(["git", "log", "--format=", "--name-only", "--diff-filter=AMR", "-z", *rev],
+    res = subprocess.run(["git", "log", "-m", "--format=", "--name-only", "--diff-filter=AMR", "-z", *rev],
                          cwd=root, capture_output=True, check=False)
     if res.returncode != 0:
         raise GitError(f"git log {' '.join(rev)} failed: {res.stderr.decode().strip()}")
     return sorted({p.strip() for p in res.stdout.decode().split("\0") if p.strip()})
+
+
+def large_blobs_in_range(root: Path, base: str) -> list[str]:
+    """Paths of blobs larger than MAX_BYTES introduced anywhere in base..HEAD (including removed later)."""
+    rev = ["HEAD"] if (not base or set(base) == {"0"}) else [f"{base}..HEAD"]
+    objs = subprocess.run(["git", "rev-list", "--objects", *rev], cwd=root, capture_output=True, check=False)
+    if objs.returncode != 0:
+        raise GitError(f"git rev-list --objects failed: {objs.stderr.decode().strip()}")
+    names = {}
+    for line in objs.stdout.decode().splitlines():
+        sha, _, path = line.partition(" ")
+        if path:
+            names[sha] = path
+    if not names:
+        return []
+    batch = subprocess.run(["git", "cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"],
+                           cwd=root, input="\n".join(names).encode(), capture_output=True, check=False)
+    out = []
+    for line in batch.stdout.decode().splitlines():
+        sha, typ, size = line.split()
+        if typ == "blob" and int(size) > MAX_BYTES and not names[sha].startswith(ALLOWED_ASSET_PREFIXES):
+            out.append(names[sha])
+    return sorted(set(out))
 
 
 def data_safety(paths: list[str], root: Path, where: str) -> list[str]:
@@ -188,11 +239,20 @@ def check(root: Path, since: str | None = None) -> list[str]:
         if fm.get("verdict") and fm["verdict"] not in VERDICTS:
             errs.append(f"{rel}: invalid verdict '{fm['verdict']}'")
         if fm.get("reviewer") and fm.get("implementer"):
-            shared = role_tokens(fm["reviewer"]) & role_tokens(fm["implementer"])
-            if shared:
+            rt, it = role_tokens(fm["reviewer"]), role_tokens(fm["implementer"])
+            shared = rt & it
+            if not rt or not it:
+                errs.append(f"{rel}: reviewer or implementer not identifiable; self-approval cannot be ruled out")
+            elif shared:
                 errs.append(f"{rel}: reviewer and implementer share role(s) {sorted(shared)}; self-approval forbidden")
-        if fm.get("date") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", fm["date"]):
-            errs.append(f"{rel}: date '{fm['date']}' is not YYYY-MM-DD")
+        if fm.get("date"):
+            try:
+                date.fromisoformat(fm["date"])
+                ok = bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", fm["date"]))
+            except ValueError:
+                ok = False
+            if not ok:
+                errs.append(f"{rel}: date '{fm['date']}' is not a valid YYYY-MM-DD date")
         for k in ("requirements", "files_examined", "tests_executed"):
             if fm.get(k, "").replace(" ", "") in {"[]", "''", '""'}:
                 errs.append(f"{rel}: front matter '{k}' is empty")
@@ -226,7 +286,7 @@ def check(root: Path, since: str | None = None) -> list[str]:
                     if d not in known:
                         errs.append(f"{tid}: unknown dependency {d}")
                 if status == "Completed":
-                    errs += completed_rule(tid, verification, records, findings)
+                    errs += completed_rule(tid, verification, records, findings, sealed_record_seq(root), root)
     try:
         current = set(tracked_files(root))
     except GitError as e:
@@ -235,24 +295,39 @@ def check(root: Path, since: str | None = None) -> list[str]:
     if since is not None:
         try:
             errs += data_safety([p for p in range_added_files(root, since) if p not in current], root, "history")
+            errs += [f"data-safety: history file '{p}' is larger than {MAX_BYTES} bytes"
+                     for p in large_blobs_in_range(root, since) if p not in current]
         except GitError as e:
             errs.append(f"data-safety: cannot scan history ({e})")
     return errs
 
 
-def completed_rule(tid: str, verification: str, records: dict, findings: str) -> list[str]:
-    cited = [c for c in dict.fromkeys(m.group(0) for m in AUDIT_ID_RE.finditer(verification)) if c in records]
+def completed_rule(tid: str, verification: str, records: dict, findings: str,
+                   seq: dict[str, int] | None = None, root: Path | None = None) -> list[str]:
+    """A task may be Completed only if, for EVERY reviewer role that audited it, that role's newest
+    sealed record approves (one reviewer's PASS never overrides another's FAIL). Order = chain seq."""
+    seq = seq or {}
+    def sealed_seq(c: str) -> int | None:
+        path = records[c][0]
+        rel = path.relative_to(root).as_posix() if root else path.as_posix()
+        return seq.get(rel)
     names = lambda c: re.search(rf"\b{re.escape(tid)}\b", records[c][1].get("requirements", ""))  # noqa: E731
-    if not [c for c in cited if names(c)]:
-        return [f"{tid}: Completed without a cited audit record whose requirements include {tid}"]
-    relevant = [c for c in records if names(c)]  # every record for the task counts, cited or not
-    newest = max(relevant, key=lambda c: (records[c][1].get("date", ""), int(c[-4:])))
-    verdict = records[newest][1].get("verdict")
-    if verdict not in APPROVING:
-        return [f"{tid}: Completed but newest audit {newest} for it has verdict {verdict}"]
-    if verdict == "CONDITIONAL PASS" and newest not in findings:
-        return [f"{tid}: CONDITIONAL PASS {newest} has no entries in governance/AUDIT_FINDINGS.md"]
-    return []
+    relevant = [c for c in records if names(c) and sealed_seq(c) is not None]
+    cited = [c for c in dict.fromkeys(m.group(0) for m in AUDIT_ID_RE.finditer(verification)) if c in relevant]
+    if not cited:
+        return [f"{tid}: Completed without a cited, sealed audit record whose requirements include {tid}"]
+    errs = []
+    by_role: dict[str, list[str]] = {}
+    for c in relevant:
+        by_role.setdefault(reviewer_role(records[c][1].get("reviewer", "")), []).append(c)
+    for role, cs in sorted(by_role.items()):
+        newest = max(cs, key=lambda c: sealed_seq(c))
+        verdict = records[newest][1].get("verdict")
+        if verdict not in APPROVING:
+            errs.append(f"{tid}: Completed but newest audit {newest} by {role} for it has verdict {verdict}")
+        elif verdict == "CONDITIONAL PASS" and newest not in findings:
+            errs.append(f"{tid}: CONDITIONAL PASS {newest} has no entries in governance/AUDIT_FINDINGS.md")
+    return errs
 
 
 def main() -> int:

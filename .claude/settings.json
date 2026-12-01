@@ -40,7 +40,15 @@
       "Bash(git -C * push*)",
       "Bash(cat ./.env*)",
       "Bash(less *.env*)",
-      "Bash(more *.env*)"
+      "Bash(more *.env*)",
+      "Bash(gh pr merge*)",
+      "Bash(gh repo edit*)",
+      "Bash(gh repo delete*)",
+      "Bash(gh release*)",
+      "Bash(gh api * -X *)",
+      "Bash(gh api -X *)",
+      "Bash(gh api * --method *)",
+      "Bash(gh api --method *)"
     ]
   }
 }

@@ -28,18 +28,20 @@ sys.path.insert(0, str(ROOT / "scripts" / "audit"))
 import audit_chain  # noqa: E402
 
 WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
-AUDIT_MENTION = re.compile(r"\.claude/audits|chain\.jsonl|audits/(task|daily|phase|security|release)-reviews|decision-log")
+AUDIT_MENTION = re.compile(r"\.claude/audits|chain\.jsonl|audits/(task|daily|phase|security|release)-reviews|decision-log"
+                           r"|\.claude\b[^\n]*\s-(delete|exec)", re.I)
 BASH_WRITE = re.compile(
     r"(^|[\s;&|(`])(rm|mv|cp|dd|truncate|tee|shred|unlink|install|ln)\s"
     r"|sed\s+(-[a-zA-Z]*i|--in-place)"
     r"|perl\s+-[a-zA-Z]*i"
-    r"|>>?\s*(?!/dev/null\b|&[12]\b)\S"
+    r"|>>?(?!>)\s*(?!/dev/null\b|&[12]\b|>)\S"
     r"|git\s+(rm|mv|checkout|restore|reset|clean|stash|filter-branch|filter-repo|apply)\b"
     r"|open\([^)]*['\"][wa]"
     r"|write_text|write_bytes|unlink\(|os\.remove|os\.truncate|shutil\."
     r"|\s-delete\b|\s-exec(dir)?\s"
+    r"|(^|[\s;&|(`])(rsync|tar|patch|chmod|chown|ex|ed|xargs)\s|\s-i\s*inplace\b"
 )
-SANCTIONED = re.compile(r"^\s*python3?\s+\S*scripts/audit/audit_chain\.py\s+(append|verify|status)\b[^;&|<>`$()\n\r]*$")
+SANCTIONED = re.compile(r"^\s*python3?\s+(\./)?scripts/audit/audit_chain\.py\s+(append|verify|status)\b[^;&|<>`$()\n\r]*$")
 
 
 def _rel(path: Path, cwd: Path) -> Path | None:
@@ -82,6 +84,9 @@ def decide_bash(payload: dict) -> tuple[int, str]:
         return 0, ""
     if SANCTIONED.match(cmd):
         return 0, ""
+    if "audit_chain.py" in cmd:
+        return 2, ("Only the repository's own `python3 scripts/audit/audit_chain.py append|verify|status …` "
+                   "may be run against the audit trail, as a single command.")
     if BASH_WRITE.search(cmd):
         return 2, ("This command appears to modify the audit trail (.claude/audits). Sealed records and "
                    "chain.jsonl are append-only: write new records with the Write tool and seal them with "
