@@ -21,7 +21,7 @@ Rules (enforced by `scripts/check_project.py` in CI):
 | T-102 | Pricing / willingness-to-pay pre-sale design | P2 | — | product-researcher | Backlog | Survey + landing copy draft in Hebrew | — |
 | T-103 | Privacy-law and content-rights brief (for counsel) | P1 | — | security-engineer | Backlog | Questions list for counsel; data inventory | — |
 | T-104 | PRD v1 approval | P0 | T-101 | product-researcher | Backlog | Founder approves requirements with IDs | — |
-| T-201 | Monorepo tooling: pnpm, TypeScript strict, vitest, eslint, CI | P0 | T-006 | backend-engineer | In Review | `pnpm test` and `pnpm lint` run in CI | AUD-TASK-0011 CONDITIONAL PASS, AUD-TASK-0012 FAIL at 306f34b → fixes; re-verification pending |
+| T-201 | Monorepo tooling: pnpm, TypeScript strict, vitest, eslint, CI | P0 | T-006 | backend-engineer | In Review | `pnpm test` and `pnpm lint` run in CI | AUD-TASK-0011 CONDITIONAL PASS, AUD-TASK-0012 FAIL at 306f34b → fixes → AUD-TASK-0013, AUD-TASK-0014 CONDITIONAL PASS at 0dd8e32 |
 | T-202 | content-schema package + validation of all exercises | P0 | T-201 | backend-engineer | Backlog | Every exercise validates or is listed with reason; content read from `private/`, never committed | — |
 | T-203 | learner-model package (written spec + tests + versioned config) | P0 | T-201 | ai-engineer | Backlog | Spec in docs; tests cover every rule; assisted and independent evidence kept separate (PR-02, PR-20); ≥90% branch coverage | — |
 | T-204 | eval-harness (calibration on replayed logs) | P1 | T-203 | ai-engineer | Backlog | Brier/log-loss vs baseline reported | — |
