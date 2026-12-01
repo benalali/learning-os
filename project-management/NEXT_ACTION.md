@@ -15,7 +15,7 @@ _Last updated: 2026-12-01, end of session 1._
 
 ## Next tasks when unblocked (in order)
 
-1. Gate A re-verification of the d39c085 fixes by reviewers who did not write them (see `governance/AUDIT_FINDINGS.md` "Fixed – pending verification"); merge PR #1 only after an approving record and founder approval.
+1. Third Gate A review of 0074d04+ by reviewers who did not write the fixes, **spawned as the named auditor agent types** (`subagent_type: security-privacy-auditor`, `code-quality-auditor`). Needs a session that loads `.claude/agents/` (Claude Code opened in the repo); the cloud session used on 2026-12-01 could not (F-0022). Merge PR #1 only after an approving record and founder approval.
 2. T-008 import source → T-301 double count → T-302 timer → T-303 physics simulation pack (deadline: physics midterm).
 3. T-201 monorepo tooling, then T-203 learner-model port with parity tests.
 

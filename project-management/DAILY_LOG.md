@@ -39,3 +39,10 @@ Tests: 41 unit tests pass; project check OK; chain OK (8 records); append-only v
 Open for founder: F-0001 (visibility), F-0016 (S-07 detail level), DE-0006 residual risk, DE-0004 direction, source export, scheduled run.
 
 Next: independent re-verification by new reviewers, then Gate B.
+
+### Continued: re-verification round
+
+- AUD-TASK-0003 (security-privacy) FAIL: S2-01 High — the audit skill did not spawn auditors as their named agent type, so this run's reviewers had Edit/Write and connectors. This cloud session does not offer the project's agent types, so it cannot satisfy T-004; Gate A must be re-run from a session that loads `.claude/agents/` (F-0022).
+- AUD-TASK-0004 (code-quality) FAIL: Q2-01 High — CI checked GitHub's test merge with a first-parent walk and missed commits inside the PR. Fixed in 0074d04 (all parents, PR head), reproduced and caught in the demo.
+- Both auditors changed nothing: HEAD, remote refs and tracked files identical before and after (only harness worktrees appeared, now git-ignored).
+- 52 tests pass; checks OK; 11 sealed records. DE-0007 corrects DE-0006 to "proposed".

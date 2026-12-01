@@ -18,7 +18,7 @@ Status "Fixed – pending verification" means the implementer has changed the co
 | Finding | From audit | Severity | Summary | Owner | Plan / due | Status | Closed by |
 |---|---|---|---|---|---|---|---|
 | F-0005 | AUD-TASK-0001 S-01 / AUD-TASK-0002 Q-04 | High | Auditors had Bash and could modify what they review | security-engineer | ADR-010: worktree isolation + before/after detection (d39c085); residual push risk until branch protection | Partly resolved per AUD-TASK-0003; continues as F-0022 | — |
-| F-0006 | AUD-TASK-0002 Q-01 / AUD-TASK-0001 S-04 | High | Chain blind to tail deletion and consistent rewrite | backend-engineer | `check_append_only.py` in CI (d39c085); demo in QUALITY_REPORT | Fixed – pending verification | — |
+| F-0006 | AUD-TASK-0002 Q-01 / AUD-TASK-0001 S-04 | High | Chain blind to tail deletion and consistent rewrite | backend-engineer | `check_append_only.py` in CI (d39c085); demo in QUALITY_REPORT | Partly resolved per AUD-TASK-0004; continues as F-0029 | — |
 | F-0007 | AUD-TASK-0002 Q-05 | High | Development agents missing required fields | project-manager | Fields added (d39c085) | Fixed – pending verification | — |
 | F-0008 | AUD-TASK-0001 S-02 / Q-02 | Medium | Hook ignored Bash | security-engineer | Best-effort Bash rule; CI is authoritative (d39c085) | Fixed – pending verification | — |
 | F-0009 | AUD-TASK-0001 S-03 / Q-03 | Medium (Low in S-03) | Hook failed open (cwd root, malformed chain) | backend-engineer | Root from file location; fail closed (d39c085) | Fixed – pending verification | — |
@@ -46,3 +46,15 @@ Status "Fixed – pending verification" means the implementer has changed the co
 | F-0026 | AUD-TASK-0003 S2-05 | Low | Data-safety guard HEAD-only, narrow extension list | qa-engineer | `--since BASE` scans every commit in range; list widened; test added | Fixed – pending verification | — |
 | F-0027 | AUD-TASK-0003 S2-06 | Low | DE-0006 overstated as accepted | security-engineer | DE-0007 correction | Fixed – pending verification | — |
 | F-0028 | AUD-TASK-0003 S2-08 | Info | Action tag↔SHA mapping not verified by the reviewer | chief-auditor | Orchestrator evidence: `git ls-remote https://github.com/<repo> refs/tags/<tag>` returns exactly the pinned SHAs for checkout v4.2.2, setup-python v5.6.0, gitleaks-action v2.3.9. Chief Auditor to confirm at Gate B | Evidence supplied – pending verification | — |
+
+### Gate A re-verification, PR #1 (AUD-TASK-0004 code-quality)
+
+| Finding | From audit | Severity | Summary | Owner | Plan / due | Status | Closed by |
+|---|---|---|---|---|---|---|---|
+| F-0029 | AUD-TASK-0004 Q2-01 | High | Append-only check saw only base→test-merge in CI | backend-engineer | All parents walked; CI checks PR head; merge-commit test; demo 2b (0074d04) | Fixed – pending verification | — |
+| F-0030 | AUD-TASK-0004 Q2-02 | Medium | Branch rewrite undetected | backend-engineer | Same fix as F-0023 | Fixed – pending verification | — |
+| F-0031 | AUD-TASK-0004 Q2-03, Q2-08, Q2-10 | Medium | Hook: sanctioned bypass; fail-open on odd payloads; case-sensitive paths; /dev/null false positive | backend-engineer | 0074d04 + tests | Fixed – pending verification | — |
+| F-0032 | AUD-TASK-0004 Q2-04, Q2-09 | Medium | Uncited newer FAIL; substring self-approval; silent git errors; unvalidated dates/empty lists | qa-engineer | 0074d04 + tests | Fixed – pending verification | — |
+| F-0033 | AUD-TASK-0004 Q2-05 | Medium | T-004 wording changed and DE-0006 overstated without founder | founder | DE-0007 sets ADR-010 to proposed; founder decision pending; T-004 cannot be Completed before it | Open – founder decision | — |
+| F-0034 | AUD-TASK-0004 Q2-06, Q2-07, Q2-11 | Medium/Low/Info | Stale PR body; untested paths; demo label; session-start missing append-only check; no append lock | project-manager / qa-engineer | PR body rewritten with IDs and SHA-256; 11 new tests; demo re-run at 0074d04; session-start updated. Append lock: accepted as Low, single writer per session | Fixed – pending verification (lock: accepted risk) | — |
+
