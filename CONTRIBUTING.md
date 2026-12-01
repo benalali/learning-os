@@ -13,6 +13,8 @@ This project is developed mostly by Claude Code agents under the rules in `CLAUD
    python3 -m unittest discover -s tests -v
    python3 scripts/check_project.py
    python3 scripts/audit/audit_chain.py verify --strict
+   pnpm install --frozen-lockfile   # Node 22, pnpm 10 (TypeScript packages in packages/*)
+   pnpm typecheck && pnpm lint && pnpm test   # tests enforce 90% coverage
    ```
 5. Open a PR with the template. Set the task to In Review.
 6. Run `/task-audit` (Gate A). The reviewer writes and seals an audit record. Fix blocking findings; a different reviewer verifies.

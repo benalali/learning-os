@@ -11,6 +11,7 @@
 
 | Release | Content | Audience | Target | Gate |
 |---|---|---|---|---|
+| ~~artifact-v1.1…v1.6~~ | Not planned: the artifact is kept as is (ADR-011, DE-0012) | — | — | — |
 | artifact-v1.1 | Double-count fix, real timer | Founder only | Dec 4 | Gate A ×2 + mini Gate D |
 | artifact-v1.2 | Physics midterm simulation pack | Founder | Dec 8 | Gate D |
 | artifact-v1.3 | Mistake book + checklist | Founder | Dec 12 | Gate D |

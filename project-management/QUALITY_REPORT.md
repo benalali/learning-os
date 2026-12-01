@@ -11,7 +11,7 @@
 | Audit chain (`audit_chain.py verify --strict`) | OK, 20 sealed records | local run; CI |
 | Append-only vs `main` (`check_append_only.py`) | OK | local run; CI |
 | Secret scan (gitleaks) | Pass on last CI run | CI on PR #1 |
-| Product code tests | N/A | No product code in repo yet (T-008 blocked) |
+| Product code tests | N/A | `pnpm test`: 9 tests, 100% coverage (packages/shared); T-201 |
 
 ## Injected-violation demonstration (T-006, findings Q-12, Q2-11a)
 

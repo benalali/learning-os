@@ -4,8 +4,8 @@
 
 | ADR | Title | Status | Date |
 |---|---|---|---|
-| ADR-001 | Two tracks with a shared deterministic core | Accepted (founder, DE-0008) | 2026-12-01 |
-| ADR-002 | Keep the existing artifact through exam season; no rewrite | Contested – founder deciding keep vs rebuild (DE-0011) | 2026-12-01 |
+| ADR-001 | Two tracks with a shared deterministic core | Accepted (founder, DE-0008); Track A narrowed to 'use as is' by ADR-011 | 2026-12-01 |
+| ADR-002 | Keep the existing artifact through exam season; no rewrite | Superseded by ADR-011 (DE-0012) | 2026-12-01 |
 | ADR-003 | Modular monolith; TypeScript core; Postgres for relational + vector + graph | Accepted (founder, DE-0008) | 2026-12-01 |
 | ADR-004 | No dedicated graph database | Accepted (founder, DE-0008) | 2026-12-01 |
 | ADR-005 | Product "agents" are role-scoped functions, not autonomous runtimes | Accepted (founder, DE-0008) | 2026-12-01 |
@@ -13,7 +13,8 @@
 | ADR-007 | Personal data and course material stay out of git while the repo is public | Accepted (safety default) | 2026-12-01 |
 | ADR-008 | Hebrew-only learner UI | Accepted (founder instruction) | 2026-12-01 |
 | ADR-009 | TASK_BOARD.md is the authoritative task status; GitHub issues mirror it | Accepted | 2026-12-01 |
-| ADR-010 | Auditors spawned as named agent type, isolated by worktree + change detection | Accepted; residual risks accepted by founder (DE-0009); T-004 wording pending (DE-0011) | 2026-12-01 |
+| ADR-010 | Auditors spawned as named agent type, isolated by worktree + change detection | Accepted (DE-0009 risks, DE-0012 criterion) | 2026-12-01 |
+| ADR-011 | Build the new app from scratch; keep the existing artifact as is for exams | Accepted (founder delegated, DE-0012) | 2026-12-01 |
 
 ---
 
@@ -22,10 +23,12 @@
 - **Decision:** Track A improves the artifact surgically; Track B builds the platform; both consume shared, tested core packages.
 - **Alternatives:** (a) rewrite now — risky in exam season; (b) only extend the artifact — cannot become multi-user (runs on the user's own subscription, 16 MB cap); (c) only build the platform — no value before exams.
 - **Consequences:** Core packages must build for both a single-file bundle and a web app; parity tests needed.
+- **Update (ADR-011, DE-0012):** Track A is now "use the artifact as is"; core packages target the new app only; no parity tests with old code.
 
 ### ADR-002 Keep the artifact through exam season
 - **Context:** 1.12 upgrade plan and the 25.11 commercialization report both recommend no backend before February.
-- **Decision:** Accept; changes to the artifact are small, reversible, and audited.
+- **Status:** Superseded by ADR-011 (DE-0012).
+- **Decision (historical):** Accept; changes to the artifact are small, reversible, and audited.
 - **Alternatives:** freeze the artifact entirely (rejected: known defects such as the double count and missing timer hurt exam prep); port to the platform before exams (rejected: see ADR-001).
 
 ### ADR-003 Modular monolith, TypeScript, Postgres
@@ -61,3 +64,9 @@
 - **Decision:** Auditors are spawned as their named agent type (no Edit/Write, no connectors), run with `isolation: worktree`, and the orchestrator snapshots the local tree, HEAD and `git ls-remote` before and after; any change voids the audit. Branch protection on `main` (after the visibility decision) removes the remaining push risk.
 - **Alternatives:** remove Bash (rejected: auditors must run tests themselves, AUDIT_POLICY §5.2); a Bash allow-list hook (rejected as sole control: bypassable, see S-02); separate GitHub token without write scope (not available in this environment).
 - **Residual risk:** until branch protection, an auditor could push to a branch before detection. Event: DE-0006.
+
+### ADR-011 New build from scratch; existing artifact kept as is
+- **Context:** the artifact's build source lives in another Claude project and is not reachable; the founder is unsure about continuing it and considered a rebuild; the physics midterm is about two weeks away (DE-0011, DE-0012).
+- **Decision:** all development goes into a new code base in this repo (Track B of ADR-001). The existing artifact is used as is for exam practice and gets no further changes.
+- **Alternatives:** retire the artifact now (rejected: no practice tool before exams if the new app is late); improve the artifact first (rejected: no source; delays the platform to February).
+- **Consequences:** T-008 and the artifact tasks T-301..T-306 are not planned; core packages target the web app only; learner-model tests follow a written specification, not parity with old code; course content stays in `private/` (ADR-007).

@@ -21,8 +21,8 @@
                  └───────────────┬──────────────────────────────┬──────────────────────────────────────────────┘
                                  │ bundled into                  │ imported by
              ┌───────────────────▼─────────────┐   ┌─────────────▼──────────────────────────────────────────┐
- Track A →   │ apps/artifact (existing app,    │   │ apps/web (Phase 5): Next.js PWA, Hebrew RTL,           │  ← Track B
-             │ single-file build, artifact db) │   │ Postgres (+RLS, pgvector), object storage, auth        │
+ Track A →   │ apps/artifact (NOT PLANNED,     │   │ apps/web (Phase 5): Next.js PWA, Hebrew RTL,           │  ← Track B
+             │ ADR-011: artifact kept as is)   │   │ Postgres (+RLS, pgvector), object storage, auth        │
              └─────────────────────────────────┘   │ services/ingest: notebook photo → attempts (LLM vision │
                                                    │   + confirmation UI)                                   │
                                                    │ services/verify: SymPy numeric/symbolic answer checks  │
