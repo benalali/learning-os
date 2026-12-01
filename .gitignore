@@ -1,0 +1,28 @@
+# Secrets and local env
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Personal learning data and third-party course material never go in git (see SECURITY.md)
+private/
+data/private/
+app/baseline/
+*.extracted.*
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Python / Node
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+dist/
+coverage/
+
+# Claude local settings
+.claude/settings.local.json
