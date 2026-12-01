@@ -45,13 +45,15 @@ Everything else: decide, record the decision (`/record-decision`), and continue.
 python3 -m unittest discover -s tests -v      # governance tooling tests
 python3 scripts/check_project.py              # planning/task-board/audit-record checks
 python3 scripts/audit/audit_chain.py verify --strict   # tamper-evident audit trail
+python3 scripts/audit/check_append_only.py main        # nothing sealed was edited or removed vs main
 ```
 CI (`.github/workflows/ci.yml`) runs these plus a secret scan on every push and PR.
 
 ## 7. Audits and records
 
 - Gates A (task), B (daily), C (phase), D (release): `governance/AUDIT_POLICY.md`. Skills: `/task-audit`, `/daily-audit`, `/phase-gate`, `/release-gate`.
-- Audit records go in `.claude/audits/<type>/AUD-…md` and are sealed with `scripts/audit/audit_chain.py append <file>`. Sealed records are never edited (a hook blocks it); corrections are new records.
+- Audit records go in `.claude/audits/<type>/AUD-…md` and are sealed with `scripts/audit/audit_chain.py append <file>`. Sealed records are never edited (a hook blocks it in-session; CI's `check_append_only.py` enforces it on every push and PR); corrections are new records.
+- Auditors run in an isolated worktree; the orchestrator verifies they changed nothing (local tree, HEAD, remote) or the audit is void.
 - Decisions: `/record-decision` writes `.claude/audits/decision-log/DE-NNNN.md`, updates `governance/DECISION_LOG.md` and, for ADRs, `project-management/DECISIONS.md`.
 
 ## 8. Keeping instructions current

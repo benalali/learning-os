@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import subprocess
 import shutil
 import sys
 import tempfile
@@ -17,6 +19,7 @@ sys.path.insert(0, str(ROOT / "scripts/hooks"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import audit_chain  # noqa: E402
+import check_append_only  # noqa: E402
 import check_project  # noqa: E402
 import protect_audits  # noqa: E402
 
@@ -29,6 +32,11 @@ RECORD = textwrap.dedent("""\
     reviewer: code-quality-auditor
     implementer: backend-engineer
     commit: abc123
+    branch: b
+    pr: 1
+    requirements: [T-001]
+    files_examined: [x]
+    tests_executed: [y]
     verdict: PASS
     ---
     body
@@ -193,7 +201,7 @@ class ProjectCheckTests(unittest.TestCase):
         with TempRepo() as r:
             self.make_repo(r, "| T-001 | d | P0 | — | a | Completed | c | AUD-TASK-0001 |\n",
                            RECORD.replace("verdict: PASS", "verdict: FAIL"))
-            self.assertTrue(any("Completed without" in e for e in check_project.check(r)))
+            self.assertTrue(any("has verdict FAIL" in e for e in check_project.check(r)))
 
     def test_invalid_status_and_unknown_dep(self):
         with TempRepo() as r:
@@ -216,6 +224,222 @@ class ProjectCheckTests(unittest.TestCase):
 
     def test_real_repository_passes(self):
         self.assertEqual(check_project.check(ROOT), [])
+
+
+class ChainHardeningTests(unittest.TestCase):
+    def test_duplicate_seal_line_detected(self):
+        with TempRepo() as r:
+            a = write(r, ".claude/audits/task-reviews/A.md", "x")
+            audit_chain.append(r, [a])
+            cp = r / ".claude/audits/chain.jsonl"
+            e = json.loads(cp.read_text())
+            e2 = dict(e, seq=2, prev=e["entry_hash"])
+            e2["entry_hash"] = audit_chain.entry_hash(2, e["path"], e["sha256"], e["entry_hash"], e["sealed_at"])
+            cp.write_text(cp.read_text() + json.dumps(e2) + "\n")
+            self.assertTrue(any("sealed twice" in p for p in audit_chain.verify(r)))
+
+    def test_bad_types_and_paths_rejected(self):
+        with TempRepo() as r:
+            cp = r / ".claude/audits/chain.jsonl"
+            base = {"seq": True, "path": ".claude/audits/x.md", "sha256": "0", "prev": "GENESIS", "entry_hash": "0", "sealed_at": "t"}
+            cp.write_text(json.dumps(base) + "\n")
+            self.assertTrue(any("types" in p for p in audit_chain.verify(r)))
+            cp.write_text(json.dumps(dict(base, seq=1, path="../etc/passwd")) + "\n")
+            self.assertTrue(any("outside" in p for p in audit_chain.verify(r)))
+
+    def test_tail_truncation_not_detectable_in_tree(self):
+        # Documents the known limit of in-tree verify; check_append_only covers it (see GitAnchorTests).
+        with TempRepo() as r:
+            a = write(r, ".claude/audits/task-reviews/A.md", "x")
+            b = write(r, ".claude/audits/task-reviews/B.md", "y")
+            audit_chain.append(r, [a, b])
+            cp = r / ".claude/audits/chain.jsonl"
+            cp.write_text(cp.read_text().splitlines()[0] + "\n")
+            b.unlink()
+            self.assertEqual(audit_chain.verify(r, strict=True), [])
+
+
+def git(r: Path, *args: str) -> str:
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+    return subprocess.run(["git", *args], cwd=r, check=True, capture_output=True, text=True, env=env).stdout.strip()
+
+
+class GitAnchorTests(unittest.TestCase):
+    def setUp(self):
+        self.tr = TempRepo()
+        self.r = self.tr.__enter__()
+        git(self.r, "init", "-q", "-b", "main")
+        self.a = write(self.r, ".claude/audits/task-reviews/A.md", "a")
+        self.b = write(self.r, ".claude/audits/task-reviews/B.md", "b")
+        audit_chain.append(self.r, [self.a, self.b])
+        write(self.r, ".claude/audits/INDEX.md", "index")
+        git(self.r, "add", "-A")
+        git(self.r, "commit", "-q", "-m", "base")
+        self.base = git(self.r, "rev-parse", "HEAD")
+
+    def tearDown(self):
+        self.tr.__exit__(None, None, None)
+
+    def commit(self, msg="c"):
+        git(self.r, "add", "-A")
+        git(self.r, "commit", "-q", "--allow-empty", "-m", msg)
+
+    def test_append_is_ok_and_index_may_change(self):
+        c = write(self.r, ".claude/audits/task-reviews/C.md", "c")
+        audit_chain.append(self.r, [c])
+        write(self.r, ".claude/audits/INDEX.md", "index v2")
+        self.commit()
+        self.assertEqual(check_append_only.check(self.r, self.base), [])
+
+    def test_newest_record_and_line_removed_detected(self):
+        cp = self.r / ".claude/audits/chain.jsonl"
+        cp.write_text(cp.read_text().splitlines()[0] + "\n")
+        self.b.unlink()
+        self.commit()
+        problems = check_append_only.check(self.r, self.base)
+        self.assertTrue(any("append-only" in p for p in problems), problems)
+        self.assertTrue(any("deleted" in p for p in problems), problems)
+
+    def test_consistent_rewrite_detected(self):
+        (self.r / ".claude/audits/chain.jsonl").unlink()
+        self.a.write_text("tampered")
+        audit_chain.append(self.r, [self.a, self.b])
+        self.assertEqual(audit_chain.verify(self.r, strict=True), [])  # in-tree check is fooled …
+        self.commit()
+        problems = check_append_only.check(self.r, self.base)  # … the git-anchored check is not
+        self.assertTrue(any("modified" in p for p in problems), problems)
+
+    def test_seal_then_delete_inside_range_detected(self):
+        c = write(self.r, ".claude/audits/task-reviews/C.md", "c")
+        audit_chain.append(self.r, [c])
+        self.commit("seal C")
+        cp = self.r / ".claude/audits/chain.jsonl"
+        cp.write_text("\n".join(cp.read_text().splitlines()[:2]) + "\n")
+        c.unlink()
+        self.commit("drop C")
+        problems = check_append_only.check(self.r, self.base)
+        self.assertTrue(any("C.md" in p for p in problems), problems)
+
+    def test_rename_detected_and_null_base_supported(self):
+        git(self.r, "mv", ".claude/audits/task-reviews/A.md", ".claude/audits/task-reviews/A.txt")
+        self.commit()
+        self.assertTrue(any("deleted or renamed" in p for p in check_append_only.check(self.r, self.base)))
+        self.assertTrue(check_append_only.check(self.r, "0" * 40))
+
+
+class HookHardeningTests(unittest.TestCase):
+    def test_root_comes_from_hook_location(self):
+        self.assertEqual(protect_audits.ROOT, ROOT)
+
+    def test_fails_closed_on_corrupt_chain(self):
+        with TempRepo() as r:
+            write(r, ".claude/audits/chain.jsonl", "not json\n")
+            p = {"tool_name": "Write", "cwd": str(r), "tool_input": {"file_path": str(r / ".claude/audits/task-reviews/N.md")}}
+            code, msg = protect_audits.decide(p, r)
+            self.assertEqual(code, 2)
+            self.assertIn("unreadable", msg)
+
+    def test_relative_path_and_dotdot_resolved(self):
+        with TempRepo() as r:
+            a = write(r, ".claude/audits/task-reviews/A.md", "x")
+            audit_chain.append(r, [a])
+            for fp, cwd in ((".claude/audits/task-reviews/A.md", r), ("../.claude/audits/task-reviews/A.md", r / "docs")):
+                (r / "docs").mkdir(exist_ok=True)
+                p = {"tool_name": "Edit", "cwd": str(cwd), "tool_input": {"file_path": fp}}
+                self.assertEqual(protect_audits.decide(p, r)[0], 2, fp)
+
+    def test_symlinked_dir_resolved(self):
+        with TempRepo() as r:
+            a = write(r, ".claude/audits/task-reviews/A.md", "x")
+            audit_chain.append(r, [a])
+            os.symlink(r / ".claude/audits", r / "link")
+            p = {"tool_name": "Edit", "cwd": str(r), "tool_input": {"file_path": str(r / "link/task-reviews/A.md")}}
+            self.assertEqual(protect_audits.decide(p, r)[0], 2)
+
+    def test_bash_best_effort(self):
+        bad = ["rm .claude/audits/task-reviews/A.md", "sed -i 's/FAIL/PASS/' .claude/audits/task-reviews/A.md",
+               "echo x >> .claude/audits/chain.jsonl", "git checkout -- .claude/audits", "mv .claude/audits/a .claude/audits/b",
+               "python3 -c \"open('.claude/audits/chain.jsonl','w')\""]
+        ok = ["cat .claude/audits/task-reviews/A.md", "git add .claude/audits", "ls .claude/audits",
+              "python3 scripts/audit/audit_chain.py append .claude/audits/task-reviews/N.md", "rm -rf build/", "git diff main -- .claude/audits"]
+        for c in bad:
+            self.assertEqual(protect_audits.decide({"tool_name": "Bash", "tool_input": {"command": c}})[0], 2, c)
+        for c in ok:
+            self.assertEqual(protect_audits.decide({"tool_name": "Bash", "tool_input": {"command": c}})[0], 0, c)
+
+
+class ProjectCheckHardeningTests(unittest.TestCase):
+    H = "| " + " | ".join(check_project.TASK_COLS) + " |\n|" + "---|" * len(check_project.TASK_COLS) + "\n"
+
+    def repo(self, r: Path, rows: str, records: dict[str, str] | None = None, findings: str = "content") -> None:
+        for rel in check_project.REQUIRED:
+            write(r, rel, "content")
+        write(r, "governance/AUDIT_FINDINGS.md", findings)
+        write(r, "project-management/TASK_BOARD.md", "intro\n\n" + self.H + rows + "\n| Legend | x |\n|---|---|\n| a | b |\n")
+        for name, text in (records or {"AUD-TASK-0001": RECORD}).items():
+            write(r, f".claude/audits/task-reviews/{name}.md", text)
+
+    def rec(self, aid: str, verdict: str = "PASS", reqs: str = "[T-001]", reviewer: str = "code-quality-auditor") -> str:
+        return (RECORD.replace("AUD-TASK-0001", aid).replace("verdict: PASS", f"verdict: {verdict}")
+                .replace("requirements: [T-001]", f"requirements: {reqs}").replace("reviewer: code-quality-auditor", f"reviewer: {reviewer}"))
+
+    def errs(self, rows, records=None, findings="content"):
+        with TempRepo() as r:
+            self.repo(r, rows, records, findings)
+            return check_project.check(r)
+
+    def test_legend_table_and_escaped_pipe_ok(self):
+        self.assertEqual(self.errs("| T-001 | a \\| b | P0 | — | x | Ready | c | — |\n"), [])
+
+    def test_unrelated_pass_does_not_complete(self):
+        e = self.errs("| T-002 | d | P0 | — | a | Completed | c | AUD-TASK-0001 |\n")
+        self.assertTrue(any("requirements include T-002" in x for x in e), e)
+
+    def test_newest_fail_blocks(self):
+        recs = {"AUD-TASK-0001": self.rec("AUD-TASK-0001"), "AUD-TASK-0002": self.rec("AUD-TASK-0002", "FAIL")}
+        e = self.errs("| T-001 | d | P0 | — | a | Completed | c | AUD-TASK-0001, AUD-TASK-0002 |\n", recs)
+        self.assertTrue(any("newest cited audit AUD-TASK-0002" in x for x in e), e)
+
+    def test_conditional_pass_needs_findings(self):
+        recs = {"AUD-TASK-0001": self.rec("AUD-TASK-0001", '"CONDITIONAL PASS"')}
+        row = "| T-001 | d | P0 | — | a | Completed | c | AUD-TASK-0001 |\n"
+        self.assertTrue(any("CONDITIONAL PASS" in x for x in self.errs(row, recs)))
+        self.assertEqual(self.errs(row, recs, findings="| F-1 | AUD-TASK-0001 | Medium |"), [])
+
+    def test_self_approval_case_insensitive(self):
+        recs = {"AUD-TASK-0001": self.rec("AUD-TASK-0001", reviewer="Backend-Engineer")}
+        self.assertTrue(any("self-approval" in x for x in self.errs("| T-001 | d | P0 | — | a | Ready | c | — |\n", recs)))
+
+    def test_duplicate_and_bad_task_ids_and_empty_board(self):
+        e = self.errs("| T-001 | d | P0 | — | a | Ready | c | — |\n| T-001 | d | P0 | — | a | Ready | c | — |\n| X-1 | d | P0 | — | a | Ready | c | — |\n")
+        self.assertTrue(any("duplicate task IDs" in x for x in e))
+        self.assertTrue(any("bad task ID" in x for x in e))
+        self.assertTrue(any("no task rows" in x for x in self.errs("")))
+
+    def test_invalid_records_detected(self):
+        recs = {"AUD-TASK-0001": RECORD, "AUD-TASK-0003": RECORD, "stray": "no front matter",
+                "AUD-TASK-0004": RECORD.replace("AUD-TASK-0001", "AUD-TASK-0004").replace("branch: b\n", "")}
+        e = self.errs("| T-001 | d | P0 | — | a | Ready | c | — |\n", recs)
+        self.assertTrue(any("duplicate audit_id" in x for x in e), e)
+        self.assertTrue(any("not a valid audit record" in x for x in e), e)
+        self.assertTrue(any("missing 'branch'" in x for x in e), e)
+
+    def test_single_quoted_verdict_accepted(self):
+        recs = {"AUD-TASK-0001": RECORD.replace("verdict: PASS", "verdict: 'PASS'")}
+        self.assertEqual(self.errs("| T-001 | d | P0 | — | a | Completed | c | AUD-TASK-0001 |\n", recs), [])
+
+    def test_data_safety_guard(self):
+        with TempRepo() as r:
+            self.repo(r, "| T-001 | d | P0 | — | a | Ready | c | — |\n")
+            git(r, "init", "-q")
+            write(r, "notes/lecture.pdf", "x")
+            write(r, "docs/assets/diagram.png", "x")
+            write(r, "data/courses.json", "{}")
+            git(r, "add", "-A")
+            e = check_project.check(r)
+            self.assertTrue(any("lecture.pdf" in x for x in e), e)
+            self.assertTrue(any("courses.json" in x for x in e), e)
+            self.assertFalse(any("diagram.png" in x for x in e), e)
 
 
 if __name__ == "__main__":

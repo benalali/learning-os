@@ -17,5 +17,5 @@
 
 - Any auditor may mark a finding blocking (Critical/High). The task cannot move to Completed and the PR must not be merged while it is open.
 - Only the Chief Auditor issues phase (C) and release (D) verdicts.
-- Auditors have **read-only tools** (Read, Grep, Glob, read-only Bash). They may be assigned a separate corrective task only after their findings are recorded, and then a different auditor verifies.
+- Auditors have no Edit/Write tools (Read, Grep, Glob, Bash for running checks), run in an **isolated git worktree**, and must not commit, push or change remote state. Bash cannot be restricted technically, so the orchestrator detects any change before/after each audit and voids the audit if one occurred (AUDIT_POLICY §6). They may be assigned a separate corrective task only after their findings are recorded, and then a different auditor verifies.
 - The founder can override a verdict only explicitly and in writing; the override is recorded in the decision log.

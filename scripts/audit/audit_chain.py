@@ -6,9 +6,15 @@ Each sealed record gets one line in .claude/audits/chain.jsonl:
 entry_hash = sha256 of the canonical JSON of (seq, path, sha256, prev, sealed_at).
 `prev` is the previous line's entry_hash ("GENESIS" for the first).
 
-verify detects: edited records (content hash mismatch), deleted records,
-reordered/edited/removed chain lines (broken linkage or entry_hash), and,
-with --strict, record files that were never sealed.
+verify (this file) detects, within one working tree: edited records,
+deleted records whose chain line is still present, edited/reordered/removed
+middle chain lines, and (with --strict) record files that were never sealed.
+
+It CANNOT detect, on its own, removal of the newest record together with its
+chain line, or a complete, consistent rewrite of the chain. Those are caught by
+scripts/audit/check_append_only.py, which compares against git history (base
+branch and every commit in a PR or push range) in CI. See
+governance/AUDIT_GOVERNANCE.md §2 for the full list of controls and limits.
 
 Usage:
   audit_chain.py append <record.md> [<record.md> ...]
@@ -20,6 +26,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -114,9 +121,13 @@ def append(root: Path, paths: list[Path], now: str | None = None) -> list[dict]:
         already.add(rel)
         prev, seq = eh, seq + 1
     chain_path = root / AUDIT_DIR_REL / CHAIN_NAME
-    with chain_path.open("a", encoding="utf-8") as f:
-        for e in new:
-            f.write(json.dumps(e, sort_keys=True, ensure_ascii=False) + "\n")
+    existing = chain_path.read_bytes() if chain_path.exists() else b""
+    if existing and not existing.endswith(b"\n"):
+        existing += b"\n"
+    addition = "".join(json.dumps(e, sort_keys=True, ensure_ascii=False) + "\n" for e in new).encode()
+    tmp = chain_path.with_suffix(".jsonl.tmp")
+    tmp.write_bytes(existing + addition)
+    os.replace(tmp, chain_path)  # atomic on POSIX: readers see old or new chain, never a partial one
     return new
 
 
@@ -133,6 +144,13 @@ def verify(root: Path, strict: bool = False) -> list[str]:
         missing = {"seq", "path", "sha256", "prev", "entry_hash", "sealed_at"} - e.keys()
         if missing:
             problems.append(f"entry {i}: missing fields {sorted(missing)}")
+            continue
+        if type(e["seq"]) is not int or not all(isinstance(e[k], str) for k in ("path", "sha256", "prev", "entry_hash", "sealed_at")):
+            problems.append(f"entry {i}: field types invalid")
+            continue
+        rel_path = Path(e["path"])
+        if rel_path.is_absolute() or ".." in rel_path.parts or AUDIT_DIR_REL not in rel_path.parents:
+            problems.append(f"entry {i}: path {e['path']!r} is outside {AUDIT_DIR_REL}")
             continue
         if e["seq"] != i:
             problems.append(f"entry {i}: seq is {e['seq']} (expected {i}); lines removed or reordered")

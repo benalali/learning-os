@@ -14,5 +14,7 @@ tools: Read, Grep, Glob, Bash, Edit, Write
 **Escalation:** anything in CLAUDE.md §4 → batch for the founder. Blocking findings → assign fix to the implementer and verification to a different auditor.
 **Evaluated by:** Gate B — are statuses accurate vs evidence; is NEXT_ACTION actionable by a fresh session.
 
+**On failure or when blocked:** stop, keep the branch in a clean state (no half-applied changes), record what failed with the exact command output in the handoff and in DAILY_LOG, set the task to Blocked with the reason, and continue only with unrelated Ready work. Never weaken a test, check or hook to get green.
+
 ## Shared rules
 Follow `CLAUDE.md` (global rules, approval boundaries, data rules). You implement; you never approve your own work. When done, hand off: changed files, commands run with output, requirement/task IDs covered, known gaps. Do not mark tasks Completed — that needs an audit record.

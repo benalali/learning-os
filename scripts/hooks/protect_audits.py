@@ -1,45 +1,99 @@
 #!/usr/bin/env python3
 """Claude Code PreToolUse hook: block edits to sealed audit records.
 
-Reads the hook JSON on stdin. If the tool would write to a file under
-.claude/audits/ that is already sealed in chain.jsonl (or to chain.jsonl
-itself via Edit/Write), exits 2 so Claude Code blocks the call and shows
-the reason. Corrections must be recorded as new files.
+Scope and limits (see governance/AUDIT_GOVERNANCE.md §2):
+  * Edit / Write / MultiEdit / NotebookEdit on a sealed record or on chain.jsonl
+    → blocked (exit 2).
+  * Bash → best effort: a command that names the audit directory or chain.jsonl
+    together with a write-like operation (rm, mv, cp, sed -i, >, >>, tee,
+    truncate, git rm/mv/checkout/restore/reset, …) is blocked, except the
+    sanctioned `scripts/audit/audit_chain.py append`. A determined command
+    (e.g. variables, scripts) can evade this; the authoritative control is the
+    git-anchored CI check scripts/audit/check_append_only.py.
+  * Fails closed: if the chain cannot be read, writes under .claude/audits/ are
+    blocked with an explanation.
+
+The repository root is taken from this file's location, not from the session
+cwd, so a session started outside the repo is still protected.
 """
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "audit"))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "audit"))
 import audit_chain  # noqa: E402
 
 WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+AUDIT_MENTION = re.compile(r"\.claude/audits|chain\.jsonl|audits/(task|daily|phase|security|release)-reviews|decision-log")
+BASH_WRITE = re.compile(
+    r"(^|[\s;&|(])(rm|mv|cp|dd|truncate|tee|shred|unlink|install|ln)\s"
+    r"|sed\s+(-[a-zA-Z]*i|--in-place)"
+    r"|perl\s+-[a-zA-Z]*i"
+    r"|>>?\s*\S"
+    r"|git\s+(rm|mv|checkout|restore|reset|clean|stash|filter-branch|filter-repo|apply)\b"
+    r"|open\([^)]*['\"][wa]"
+    r"|write_text|write_bytes|unlink\(|os\.remove|shutil\."
+)
+SANCTIONED = re.compile(r"^\s*python3?\s+\S*scripts/audit/audit_chain\.py\s+(append|verify|status)\b[^;&|>]*$")
 
 
-def decide(payload: dict, root: Path) -> tuple[int, str]:
-    if payload.get("tool_name") not in WRITE_TOOLS:
-        return 0, ""
+def _rel(path: Path, cwd: Path) -> Path | None:
+    if not path.is_absolute():
+        path = cwd / path
+    try:
+        return path.resolve().relative_to(ROOT)
+    except ValueError:
+        return None
+
+
+def decide_file(payload: dict, root: Path = ROOT) -> tuple[int, str]:
     tin = payload.get("tool_input") or {}
     fp = tin.get("file_path") or tin.get("notebook_path")
     if not fp:
         return 0, ""
-    path = Path(fp)
-    if not path.is_absolute():
-        path = Path(payload.get("cwd") or root) / path
+    cwd = Path(payload.get("cwd") or root)
+    path = Path(fp) if Path(fp).is_absolute() else cwd / fp
     try:
         rel = path.resolve().relative_to(root.resolve())
     except ValueError:
         return 0, ""
-    audit_dir = audit_chain.AUDIT_DIR_REL
-    if audit_dir not in rel.parents:
+    if audit_chain.AUDIT_DIR_REL not in rel.parents:
         return 0, ""
     if rel.name == audit_chain.CHAIN_NAME:
         return 2, "chain.jsonl is append-only; use scripts/audit/audit_chain.py append"
-    if rel.as_posix() in audit_chain.sealed_paths(root):
+    try:
+        sealed = audit_chain.sealed_paths(root)
+    except audit_chain.ChainError as e:
+        return 2, f"audit chain unreadable ({e}); refusing writes under .claude/audits until it is repaired"
+    if rel.as_posix() in sealed:
         return 2, (f"{rel.as_posix()} is a sealed audit record and cannot be modified. "
                    "Record a correction as a new audit file that references the original audit_id.")
+    return 0, ""
+
+
+def decide_bash(payload: dict) -> tuple[int, str]:
+    cmd = (payload.get("tool_input") or {}).get("command") or ""
+    if not AUDIT_MENTION.search(cmd):
+        return 0, ""
+    if SANCTIONED.match(cmd):
+        return 0, ""
+    if BASH_WRITE.search(cmd):
+        return 2, ("This command appears to modify the audit trail (.claude/audits). Sealed records and "
+                   "chain.jsonl are append-only: write new records with the Write tool and seal them with "
+                   "`python3 scripts/audit/audit_chain.py append <file>`.")
+    return 0, ""
+
+
+def decide(payload: dict, root: Path = ROOT) -> tuple[int, str]:
+    tool = payload.get("tool_name")
+    if tool in WRITE_TOOLS:
+        return decide_file(payload, root)
+    if tool == "Bash":
+        return decide_bash(payload)
     return 0, ""
 
 
@@ -47,13 +101,9 @@ def main() -> int:
     try:
         payload = json.load(sys.stdin)
     except json.JSONDecodeError:
-        return 0  # never break the session on malformed input
-    root = Path(payload.get("cwd") or ".")
-    try:
-        root = audit_chain.repo_root(root)
-    except audit_chain.ChainError:
-        return 0
-    code, msg = decide(payload, root)
+        print("protect_audits: malformed hook input; blocking to be safe", file=sys.stderr)
+        return 2
+    code, msg = decide(payload)
     if code:
         print(msg, file=sys.stderr)
     return code
