@@ -30,6 +30,13 @@ jobs:
           echo 'export const gateProbe: number = "not a number";' > packages/shared/test/gate-probe.ts
           if pnpm typecheck > /dev/null 2>&1; then echo "typecheck accepted a type error"; exit 1; fi
           rm packages/shared/test/gate-probe.ts
+      - name: Typecheck resolves workspace packages to sources, not dist/ (F-0068)
+        run: |
+          test ! -d packages/shared/dist
+          echo 'import { clamp01 } from "@learning-os/shared"; export const crossProbe: string = clamp01(1);' > packages/learner-model/src/cross-probe.ts
+          out=$(pnpm typecheck 2>&1 || true)
+          rm packages/learner-model/src/cross-probe.ts
+          echo "$out" | grep -q "cross-probe.ts.*TS2322" || { echo "cross-package type error not caught:"; echo "$out"; exit 1; }
       - name: Lint
         run: pnpm lint
       - name: Tests with coverage thresholds (90%)

@@ -1,12 +1,12 @@
 import { InvariantError } from "@learning-os/shared";
 import { betaQuantile } from "./beta.js";
 import { validateConfig } from "./config.js";
-import { effectiveEvents, parseInstant } from "./events.js";
+import { countedEvents, parseInstant } from "./events.js";
 import type { AttemptEvent, EvidenceItem, LearnerModelConfig, SkillEstimate, SkillState } from "./types.js";
 
 const DAY_MS = 86_400_000;
 
-/** Spec §3: weight of one event at age Δ days. */
+/** Spec §3: weight of one event at age Δ days. Expects a config already checked by validateConfig. */
 export function eventWeight(source: AttemptEvent["source"], ageDays: number, config: LearnerModelConfig): number {
   if (!(ageDays >= 0)) throw new InvariantError(`eventWeight: age must be ≥ 0, got ${String(ageDays)}`);
   return config.sourceWeight[source] * 0.5 ** (ageDays / config.halfLifeDays);
@@ -20,18 +20,24 @@ interface Acc {
   solutionViews: number;
   failures: number;
   maxIndependentLevel: number;
+  /** Highest level among independent successes whose decayed weight ≥ solidLevelMinWeight. */
+  currentIndependentLevel: number;
+  independentDays: Set<string>;
   evidence: EvidenceItem[];
 }
 
-function deriveState(acc: Acc, mean: number, c: LearnerModelConfig): SkillState {
+function deriveState(acc: Acc, mean: number, lo: number, hi: number, c: LearnerModelConfig): SkillState {
   if (acc.evidence.length === 0) return "unseen";
   if (
     acc.independentSuccesses >= c.solidMinIndependent &&
-    acc.maxIndependentLevel >= c.solidMinLevel &&
-    mean >= c.solidMinMean
+    acc.independentDays.size >= c.solidMinDistinctDays &&
+    acc.currentIndependentLevel >= c.solidMinLevel &&
+    mean >= c.solidMinMean &&
+    lo >= c.solidMinLower
   ) {
     return "solid";
   }
+  if (hi < c.strugglingMaxHi) return "struggling";
   if (acc.independentSuccesses >= 1) return "practising";
   if (acc.assistedSuccesses + acc.solutionViews >= 1) return "assisted-only";
   return "struggling";
@@ -49,7 +55,7 @@ export function estimateSkills(
 ): SkillEstimate[] {
   validateConfig(config);
   const nowMs = parseInstant(now, "now");
-  const counted = effectiveEvents(events);
+  const counted = countedEvents(events, nowMs);
   const accs = new Map<string, Acc>();
   const accFor = (skill: string): Acc => {
     let a = accs.get(skill);
@@ -62,6 +68,8 @@ export function estimateSkills(
         solutionViews: 0,
         failures: 0,
         maxIndependentLevel: 0,
+        currentIndependentLevel: 0,
+        independentDays: new Set<string>(),
         evidence: [],
       };
       accs.set(skill, a);
@@ -70,11 +78,12 @@ export function estimateSkills(
   };
   for (const s of skillIds) accFor(s);
 
-  const ordered = [...counted].sort((x, y) => (x.t1 === y.t1 ? (x.id < y.id ? -1 : 1) : x.t1 < y.t1 ? -1 : 1));
-  for (const e of ordered) {
-    const ageMs = nowMs - parseInstant(e.t1, `event ${JSON.stringify(e.id)} t1`);
-    if (ageMs < 0) throw new InvariantError(`event ${JSON.stringify(e.id)} ends after now (${e.t1} > ${now})`);
-    const w = eventWeight(e.source, ageMs / DAY_MS, config);
+  // Chronological by attempt instant, then id: deterministic whatever the input order or offsets.
+  const ordered = [...counted].sort((x, y) =>
+    x.attemptMs === y.attemptMs ? (x.event.id < y.event.id ? -1 : 1) : x.attemptMs - y.attemptMs,
+  );
+  for (const { event: e, attemptMs } of ordered) {
+    const w = eventWeight(e.source, (nowMs - attemptMs) / DAY_MS, config);
     for (const skill of new Set(e.skillIds)) {
       const a = accFor(skill);
       switch (e.outcome) {
@@ -82,6 +91,10 @@ export function estimateSkills(
           a.alpha += w;
           a.independentSuccesses += 1;
           a.maxIndependentLevel = Math.max(a.maxIndependentLevel, e.level);
+          if (w >= config.solidLevelMinWeight) {
+            a.currentIndependentLevel = Math.max(a.currentIndependentLevel, e.level);
+          }
+          a.independentDays.add(new Date(attemptMs).toISOString().slice(0, 10));
           break;
         case "failed":
           a.beta += w;
@@ -106,18 +119,21 @@ export function estimateSkills(
     .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
     .map(([skillId, a]) => {
       const mean = a.alpha / (a.alpha + a.beta);
+      const lo = betaQuantile(tail, a.alpha, a.beta);
+      const hi = betaQuantile(1 - tail, a.alpha, a.beta);
       return {
         skillId,
-        state: deriveState(a, mean, config),
+        state: deriveState(a, mean, lo, hi, config),
         mean,
-        lo: betaQuantile(tail, a.alpha, a.beta),
-        hi: betaQuantile(1 - tail, a.alpha, a.beta),
+        lo,
+        hi,
         counts: {
           independentSuccesses: a.independentSuccesses,
           assistedSuccesses: a.assistedSuccesses,
           solutionViews: a.solutionViews,
           failures: a.failures,
           maxIndependentLevel: a.maxIndependentLevel,
+          independentDays: a.independentDays.size,
         },
         evidence: a.evidence,
         configVersion: config.version,

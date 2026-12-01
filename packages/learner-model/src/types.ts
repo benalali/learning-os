@@ -26,6 +26,14 @@ export interface LearnerModelConfig {
   readonly solidMinIndependent: number;
   readonly solidMinLevel: number;
   readonly solidMinMean: number;
+  /** `solid` also needs the lower credible bound at or above this (AUD-TASK-0015 M-01). */
+  readonly solidMinLower: number;
+  /** `solid` needs independent successes on at least this many distinct UTC days (M-01). */
+  readonly solidMinDistinctDays: number;
+  /** The level ≥ solidMinLevel success must still carry at least this decayed weight (M-02). */
+  readonly solidLevelMinWeight: number;
+  /** `struggling` when the upper credible bound is below this, whatever the history (M-03). */
+  readonly strugglingMaxHi: number;
 }
 
 export type SkillState = "unseen" | "struggling" | "assisted-only" | "practising" | "solid";
@@ -36,6 +44,8 @@ export interface SkillCounts {
   readonly solutionViews: number;
   readonly failures: number;
   readonly maxIndependentLevel: number;
+  /** Distinct UTC days with an independent success. */
+  readonly independentDays: number;
 }
 
 export interface EvidenceItem {

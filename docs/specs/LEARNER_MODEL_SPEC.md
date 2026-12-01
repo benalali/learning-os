@@ -19,11 +19,11 @@ The learner model turns attempt events into a per-skill estimate of what the lea
 | `t1` | ISO-8601 instant | when the attempt ended |
 | `supersedes` | string? | id of an earlier event this one corrects (re-mark, PR-10) |
 
-Validation is strict: an event that breaks any rule above is **rejected with a reason**, never silently dropped or repaired. A `supersedes` reference to an unknown id is an error.
+Validation is strict: an event that breaks any rule above is **rejected with a reason**, never silently dropped or repaired. Impossible calendar dates (e.g. 2026-02-30) are rejected, not rolled over. A `supersedes` reference to an unknown id is an error. Any event with `t1` after `now` is an error, **including superseded ones** (clock skew stays visible).
 
 ### 1.2 Corrections
 
-If event B has `supersedes: A`, A is ignored and B counts instead. Chains are followed (C supersedes B supersedes A → only C counts). A cycle is an error.
+If event B has `supersedes: A`, A is ignored and B counts instead. Chains are followed (C supersedes B supersedes A → only C counts). A cycle is an error, and so is a second correction of the same event or a correction dated before its target. **A correction is weighted by the original attempt's `t1`** (the root of the chain), so re-marking later never makes evidence look fresher than it is.
 
 ## 2. Evidence classes
 
@@ -37,7 +37,7 @@ Independent and assisted evidence are counted and reported **separately**, alway
 
 A Beta(α, β) posterior over "probability of solving an exercise of this skill alone", starting from the prior `(α0, β0)`.
 
-For each counted event that lists the skill, with age `Δ = now − t1` in days:
+For each counted event that lists the skill (once per distinct skill), with age `Δ = now − t1(original attempt)` in days:
 
 - weight `w = sourceWeight[source] × decay(Δ)`, where `decay(Δ) = 0.5^(Δ / halfLifeDays)`
 - `alone` → `α += w`
@@ -53,23 +53,29 @@ Reported values:
 - `uncertainty` = the 90% equal-tailed credible interval of the Beta posterior, `[lo, hi]`
 - `evidence` = the ids of every event that contributed, with its weight (PR-21)
 
-Events with `t1` after `now` are an error (clock skew must be visible, not absorbed).
+Rationale notes (v1 simplifications, to be evaluated in T-204):
+- **Hints** move the unassisted estimate down (`β` gets `1 − assistedCredit` of the weight): a hint shows the learner could not finish alone. T-204 compares this with counting hints only in the counter.
+- **Multi-skill exercises** give full weight to every listed skill. T-204 compares this with splitting the weight.
+- Evidence is listed in chronological order of the original attempt, then by id.
 
 ## 4. Counters per skill (not decayed)
 
-`independentSuccesses`, `assistedSuccesses` (hint outcomes), `solutionViews`, `failures`, and `maxIndependentLevel` (highest level of an `alone` event; 0 if none).
+`independentSuccesses`, `assistedSuccesses` (hint outcomes), `solutionViews`, `failures`, `maxIndependentLevel` (highest level of an `alone` event; 0 if none) and `independentDays` (distinct UTC days with an `alone` event). Raw counters are for display; the `solid` rule also uses decayed quantities (below).
 
 ## 5. States (explicit rules, first match wins)
 
 | State | Rule |
 |---|---|
 | `unseen` | no counted events |
-| `solid` | `independentSuccesses ≥ solidMinIndependent` **and** `maxIndependentLevel ≥ solidMinLevel` **and** `mean ≥ solidMinMean` |
+| `solid` | `independentSuccesses ≥ solidMinIndependent` **and** `independentDays ≥ solidMinDistinctDays` **and** an `alone` event at level ≥ `solidMinLevel` whose decayed weight is ≥ `solidLevelMinWeight` **and** `mean ≥ solidMinMean` **and** `lo ≥ solidMinLower` |
+| `struggling` | `hi < strugglingMaxHi` (current evidence is poor, whatever the history) |
 | `practising` | `independentSuccesses ≥ 1` |
 | `assisted-only` | `assistedSuccesses + solutionViews ≥ 1` and no independent success |
 | `struggling` | only failures |
 
-`solid` never depends on assisted evidence (PR-20: "≥3 independent successes incl. one at level ≥3"). A skill with ten hint-assisted successes is `assisted-only`, not `solid`.
+`solid` never depends on assisted evidence (PR-20: "≥3 independent successes incl. one at level ≥3"; the PR-20 numbers are minimums, the extra conditions come from AUD-TASK-0015 M-01..M-03). A skill with ten hint-assisted successes is `assisted-only`, not `solid`. Massed practice in one sitting, a stale high-level success, or an interval that still allows a low success rate cannot produce `solid`.
+
+An `unseen` skill reports the prior (mean 0.5, interval [0.05, 0.95]); a UI must show "no evidence yet", never "50%". Attributing a **change** of state to specific attempts (PR-21) is the planner/UI's job (T-205), using the evidence list.
 
 ## 6. Configuration (versioned)
 
@@ -77,17 +83,23 @@ Events with `t1` after `now` are an error (clock skew must be visible, not absor
 interface LearnerModelConfig {
   version: string;               // e.g. "lm-1.0.0"; recorded in every output
   prior: { alpha: number; beta: number };            // > 0
-  sourceWeight: Record<"notebook" | "timed" | "guided" | "self", number>; // notebook ≥ timed ≥ guided ≥ self > 0 (PR-12)
+  sourceWeight: Record<"notebook" | "timed" | "guided" | "self", number>; // notebook > timed > guided > self > 0 (PR-12, strict)
   assistedCredit: number;        // 0 ≤ x ≤ 0.5
   halfLifeDays: number;          // > 0
   credibleMass: number;          // 0.9
   solidMinIndependent: number;   // 3
   solidMinLevel: number;         // 3
   solidMinMean: number;          // 0.7
+  solidMinLower: number;         // 0.5, lower credible bound for solid
+  solidMinDistinctDays: number;  // 2
+  solidLevelMinWeight: number;   // 0.25, decayed weight of the qualifying level ≥ solidMinLevel success
+  strugglingMaxHi: number;       // 0.4, upper credible bound below which the skill is struggling
 }
 ```
 
-Initial values (`lm-1.0.0`, uncalibrated, to be checked by the eval harness T-204 before any change, PR-22): prior (1, 1); weights notebook 1.0, timed 1.0, guided 0.8, self 0.6; assistedCredit 0.3; halfLifeDays 21; credibleMass 0.9; solid thresholds 3 / 3 / 0.7.
+Initial values (`lm-1.1.0`, uncalibrated, to be checked by the eval harness T-204 before any change, PR-22): prior (1, 1); weights notebook 1.0, timed 0.9, guided 0.75, self 0.6; assistedCredit 0.3; halfLifeDays 21; credibleMass 0.9; solid thresholds 3 independent / level 3 / mean 0.7 / lower bound 0.5 / 2 days / level weight 0.25; strugglingMaxHi 0.4. (`lm-1.0.0` was the first draft, never used by a learner.)
+
+**States are not shown to a learner until T-204 has evaluated these thresholds** (AUD-TASK-0015 condition).
 
 A config that breaks any constraint in the comments is rejected at load time with the failing field named.
 
@@ -98,7 +110,7 @@ interface SkillEstimate {
   skillId: string;
   state: "unseen" | "struggling" | "assisted-only" | "practising" | "solid";
   mean: number; lo: number; hi: number;
-  counts: { independentSuccesses: number; assistedSuccesses: number; solutionViews: number; failures: number; maxIndependentLevel: number };
+  counts: { independentSuccesses: number; assistedSuccesses: number; solutionViews: number; failures: number; maxIndependentLevel: number; independentDays: number };
   evidence: { eventId: string; weight: number; outcome: string }[];
   configVersion: string;
 }
@@ -108,12 +120,12 @@ interface SkillEstimate {
 
 Each rule above has at least one test; additionally:
 
-1. Ten `hint` successes never make a skill `solid`; three `alone` at level ≥ 3 with high mean do.
-2. A re-mark (`supersedes`) replaces, never double-counts.
+1. Ten `hint` successes never make a skill `solid`; each `solid` condition is pinned on its boundary (count, days, current level, mean, lower bound); assisted events never raise the qualifying level.
+2. A re-mark (`supersedes`) replaces, never double-counts, and keeps the original attempt time.
 3. Older evidence weighs less (monotone in Δ); weight halves at `halfLifeDays`.
 4. Source ordering: same outcome from `notebook` moves the mean at least as much as from `self`.
-5. `mean` stays within `[lo, hi]`; more evidence narrows the interval.
-6. Invalid events, invalid configs, future `t1`, unknown or cyclic `supersedes` → explicit errors.
+5. `mean` stays within `[lo, hi]`; more evidence narrows the interval; `lo`/`hi` match closed-form quantiles and honour `credibleMass`.
+6. Invalid events (incl. impossible dates), invalid configs (each bound on both sides), future `t1` (incl. superseded events), unknown, cyclic, double or back-dated `supersedes` → explicit errors.
 7. Output is deterministic for the same (events, config, now).
 8. ≥ 90% branch coverage for the package.
 

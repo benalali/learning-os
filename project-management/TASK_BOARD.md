@@ -23,7 +23,7 @@ Rules (enforced by `scripts/check_project.py` in CI):
 | T-104 | PRD v1 approval | P0 | T-101 | product-researcher | Backlog | Founder approves requirements with IDs | — |
 | T-201 | Monorepo tooling: pnpm, TypeScript strict, vitest, eslint, CI | P0 | T-006 | backend-engineer | In Review | `pnpm test` and `pnpm lint` run in CI | AUD-TASK-0011 CONDITIONAL PASS, AUD-TASK-0012 FAIL at 306f34b → fixes → AUD-TASK-0013, AUD-TASK-0014 CONDITIONAL PASS at 0dd8e32 |
 | T-202 | content-schema package + validation of all exercises | P0 | T-201 | backend-engineer | Backlog | Every exercise validates or is listed with reason; content read from `private/`, never committed | — |
-| T-203 | learner-model package (written spec + tests + versioned config) | P0 | T-201 | ai-engineer | In Review | Spec in docs; tests cover every rule; assisted and independent evidence kept separate (PR-02, PR-20); ≥90% branch coverage | Gate A pending |
+| T-203 | learner-model package (written spec + tests + versioned config) | P0 | T-201 | ai-engineer | In Review | Spec in docs; tests cover every rule; assisted and independent evidence kept separate (PR-02, PR-20); ≥90% branch coverage | AUD-TASK-0015 CONDITIONAL PASS, AUD-TASK-0016 FAIL at 699f67b → fixes; re-verification pending |
 | T-204 | eval-harness (calibration on replayed logs) | P1 | T-203 | ai-engineer | Backlog | Brier/log-loss vs baseline reported | — |
 | T-205 | planner package (exam-weighted priority) | P1 | T-203 | ai-engineer | Backlog | Matches PR-40; explanations included | — |
 | T-301 | Artifact: fix double-counted re-marks | P0 | — | frontend-engineer | Not planned | Re-mark within 60 s edits same doc; test proves it | ADR-011 (DE-0012): modifies the old artifact, which is kept as is |
