@@ -1,2 +1,8 @@
 packages:
   - "packages/*"
+
+# Supply-chain hardening (AUD-TASK-0011 S6-04): new versions must be 3 days old;
+# no dependency may run build/install scripts.
+minimumReleaseAge: 4320
+strictDepBuilds: true
+onlyBuiltDependencies: []

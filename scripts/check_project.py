@@ -32,7 +32,7 @@ REQUIRED = [
         "AUDIT_GOVERNANCE", "AUDIT_COUNCIL", "AUDIT_POLICY", "AUDIT_SKILL_REGISTRY", "AUDIT_FINDINGS",
         "AUDIT_METRICS", "DECISION_LOG")],
 ]
-STATUSES = {"Backlog", "Ready", "In Progress", "Blocked", "In Review", "Completed"}
+STATUSES = {"Backlog", "Ready", "In Progress", "Blocked", "In Review", "Completed", "Not planned"}
 VERDICTS = {"PASS", "CONDITIONAL PASS", "FAIL", "INCOMPLETE"}
 APPROVING = {"PASS", "CONDITIONAL PASS"}
 REQUIRED_FM = ["audit_id", "date", "gate", "scope", "reviewer", "implementer", "commit", "branch", "pr",

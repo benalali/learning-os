@@ -19,11 +19,11 @@ Build a Hebrew-first, AI-powered **Personal Learning OS** that keeps an honest, 
 
 | Track | Horizon | Goal | Rule |
 |---|---|---|---|
-| **A — Semester** | now → end of January 2027 exams | Better exam outcomes for the founding user using the *existing* artifact | Only surgical, reversible changes; no rewrite during exam season |
-| **B — Platform** | Dec 2026 → mid 2027 | A product others can use | Built test-first in this repo; ships nothing to users until its phase gate passes |
-| **Shared core** | starts Phase 2 | Pure, tested libraries used by both: content schema + validators, learner model, error taxonomy, exam-priority planner | One implementation, two consumers (artifact bundle now, web app later) |
+| **A — Semester** | now → end of January 2027 exams | The founding user keeps practicing on the *existing* artifact | **Use as is; no further changes** (ADR-011, DE-0012) |
+| **B — New build** | Dec 2026 → mid 2027 | The new app, built from scratch, first for the founder, later for others | Built test-first in `packages/`; ships nothing to users until its phase gate passes |
+| **Shared core** | starts Phase 2 | Pure, tested libraries used by both: content schema + validators, learner model, error taxonomy, exam-priority planner | Consumed by the new app only (ADR-011) |
 
-The shared core is how we avoid a "big rewrite": the artifact progressively swaps its inline heuristics for the tested core, and the future web app reuses the same core.
+*Updated by ADR-011 (DE-0012):* the artifact's source is not reachable, so the artifact no longer consumes the core. The core is written fresh from a specification and used by the new app.
 
 ## 4. Product pillars (see `PRODUCT_REQUIREMENTS.md`)
 

@@ -539,6 +539,13 @@ class ProjectCheckHardeningTests(unittest.TestCase):
                       {"AUD-TASK-0001": self.rec("AUD-TASK-0001").replace("date: 2026-12-01", "date: 2026-13-45")})
         self.assertTrue(any("valid YYYY-MM-DD" in x for x in e), e)  # Q3-04
 
+    def test_not_planned_status_accepted_and_unknown_rejected(self):
+        """AUD-TASK-0012 Q6-05: 'Not planned' is a valid status; anything else unknown is not."""
+        ok = self.errs("| T-001 | d | P0 | — | a | Not planned | c | ADR-011 |\n", {})
+        self.assertFalse(any("status" in x.lower() for x in ok), ok)
+        bad = self.errs("| T-001 | d | P0 | — | a | Cancelled | c | — |\n", {})
+        self.assertTrue(any("status" in x.lower() for x in bad), bad)
+
     def test_self_approval_regressions(self):
         """Q3-02: names made of filler words and '_' spelling variants."""
         row = "| T-001 | d | P0 | — | a | Ready | c | — |\n"

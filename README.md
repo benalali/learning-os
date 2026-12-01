@@ -2,7 +2,7 @@
 
 A Hebrew-first, AI-powered personal learning operating system for engineering students: an honest model of what you can do on your own, built from your real work, and one clear recommendation of what to do next.
 
-> Status: **Phase 0 — discovery and governance setup.** The working product today is a published Claude artifact ("צעד אחר צעד"); its source will be imported here (task T-008). See `project-management/NEXT_ACTION.md`.
+> Status: **Phase 0 — discovery and governance setup.** The working product today is a published Claude artifact ("צעד אחר צעד"), kept as is for exam practice. The new app is being built from scratch in `packages/` (ADR-011). See `project-management/NEXT_ACTION.md`.
 
 ## Repository layout
 

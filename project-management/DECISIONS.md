@@ -23,6 +23,7 @@
 - **Decision:** Track A improves the artifact surgically; Track B builds the platform; both consume shared, tested core packages.
 - **Alternatives:** (a) rewrite now — risky in exam season; (b) only extend the artifact — cannot become multi-user (runs on the user's own subscription, 16 MB cap); (c) only build the platform — no value before exams.
 - **Consequences:** Core packages must build for both a single-file bundle and a web app; parity tests needed.
+- **Update (ADR-011, DE-0012):** Track A is now "use the artifact as is"; core packages target the new app only; no parity tests with old code.
 
 ### ADR-002 Keep the artifact through exam season
 - **Context:** 1.12 upgrade plan and the 25.11 commercialization report both recommend no backend before February.

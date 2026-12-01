@@ -15,8 +15,9 @@ _Last updated: 2026-12-01, session 2 afternoon (DE-0012: new build from scratch)
 
 ## Waiting on the founder
 
-1. **Enable branch protection on `main`** (GitHub blocks the agent's API write): require a PR, required checks "Governance checks" and "Secret scan", no force pushes, no deletions.
-2. Personal-detail level in public docs (F-0016, includes F-0045 and DE-0010) and a risk-acceptance clause for AUDIT_POLICY (F-0052).
+1. **Enable branch protection on `main`** (GitHub blocks the agent's API write): require a PR, required checks "Governance checks", "Secret scan" and "TypeScript packages", no force pushes, no deletions.
+2. **Exam practice before the physics midterm (~15.12):** the old artifact's planned midterm pack (T-303) is dropped with ADR-011. Offer a content-only alternative that does not touch the artifact (AUD-TASK-0012 Q6-04).
+3. Personal-detail level in public docs (F-0016, includes F-0045 and DE-0010) and a risk-acceptance clause for AUDIT_POLICY (F-0052).
 
 ## Next tasks (in order)
 
