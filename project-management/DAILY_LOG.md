@@ -22,3 +22,20 @@ Blockers (need founder in the morning): repo visibility; approval of two-track d
 Tests: see PR description and `QUALITY_REPORT.md`.
 
 Last commit: recorded in the PR.
+
+---
+
+## 2026-12-01 (session 1, continued)
+
+**Branch:** `setup/foundation`
+
+Done:
+- Gate A on PR #1 by two independent auditors: AUD-TASK-0001 (security-privacy) FAIL, AUD-TASK-0002 (code-quality) FAIL. Both sealed.
+- Fixed all findings that need no founder decision (d39c085 + docs commit): git-anchored append-only CI check, hook hardening, project-check rewrite, SHA-pinned CI, auditor isolation (ADR-010), agent fields, ADR alternatives, DE-0005/DE-0006 sealed, findings F-0005…F-0021 registered.
+- Injected-violation demo recorded in QUALITY_REPORT.
+
+Tests: 41 unit tests pass; project check OK; chain OK (8 records); append-only vs main OK.
+
+Open for founder: F-0001 (visibility), F-0016 (S-07 detail level), DE-0006 residual risk, DE-0004 direction, source export, scheduled run.
+
+Next: independent re-verification by new reviewers, then Gate B.

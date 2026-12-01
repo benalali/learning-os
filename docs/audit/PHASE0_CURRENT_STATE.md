@@ -1,6 +1,6 @@
 # Phase 0 — Current-State Audit and Repository Map
 
-- **Audit ID:** AUD-P0-001
+- **Document ID:** SELF-P0-001 (self-assessment by the implementing role; **not** an audit record under AUDIT_POLICY — its claims were checked independently in AUD-TASK-0001/0002)
 - **Date:** 2026-12-01
 - **Author (implementing role):** Product Architect (Claude), first session
 - **Status:** Draft for independent review (see `.claude/audits/phase-reviews/`). Not an approval.

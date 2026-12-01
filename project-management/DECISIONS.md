@@ -13,6 +13,7 @@
 | ADR-007 | Personal data and course material stay out of git while the repo is public | Accepted (safety default) | 2026-12-01 |
 | ADR-008 | Hebrew-only learner UI | Accepted (founder instruction) | 2026-12-01 |
 | ADR-009 | TASK_BOARD.md is the authoritative task status; GitHub issues mirror it | Accepted | 2026-12-01 |
+| ADR-010 | Auditors isolated by worktree + change detection (Bash not technically restrictable) | Accepted, residual risk awaiting founder | 2026-12-01 |
 
 ---
 
@@ -25,25 +26,38 @@
 ### ADR-002 Keep the artifact through exam season
 - **Context:** 1.12 upgrade plan and the 25.11 commercialization report both recommend no backend before February.
 - **Decision:** Accept; changes to the artifact are small, reversible, and audited.
+- **Alternatives:** freeze the artifact entirely (rejected: known defects such as the double count and missing timer hurt exam prep); port to the platform before exams (rejected: see ADR-001).
 
 ### ADR-003 Modular monolith, TypeScript, Postgres
 - **Decision:** One deployable web app + background jobs; TypeScript end-to-end for app and core; Python only for SymPy verification; Postgres with RLS and pgvector.
-- **Rejected:** microservices, separate vector DB, NoSQL document store (weak relational integrity for learner events).
+- **Alternatives (rejected):** microservices, separate vector DB, NoSQL document store (weak relational integrity for learner events).
 
 ### ADR-004 No graph database
 - **Decision:** Skills, prerequisites and links as relational tables with recursive queries. Revisit only if graph queries exceed ~50 ms at p95 with real data.
+- **Alternatives:** Neo4j or another graph DB (rejected: a second datastore to secure, back up and keep consistent, for a graph of a few thousand nodes); embedding prerequisites in JSON documents (rejected: no referential integrity).
 
 ### ADR-005 Role-scoped functions, not autonomous agents (runtime)
 - **Decision:** Each AI job is a function with a fixed prompt, tool list and output schema, called by deterministic orchestration; outputs validated; evaluations per function.
+- **Alternatives:** autonomous multi-agent runtime (rejected: hard to test, evaluate and bound in cost; failure modes reach the learner); one general tutor prompt (rejected: cannot enforce the no-answer-giving rule per mode, PNAS 2025 evidence).
 
 ### ADR-006 In-repo audit trail
-- **Decision:** `scripts/audit/audit_chain.py` maintains an append-only SHA-256 chain over audit records; CI verifies it. Third-party audit-trail skills evaluated, not installed (see `governance/AUDIT_SKILL_REGISTRY.md`).
+- **Decision:** `scripts/audit/audit_chain.py` maintains an append-only SHA-256 chain over audit records; CI verifies it. Third-party audit-trail skills evaluated, not installed (see `governance/AUDIT_SKILL_REGISTRY.md`). CI's `check_append_only.py` anchors the chain to git history.
+- **Alternatives:** see DE-0001 (third-party skill; signed commits only; external notarisation).
 
 ### ADR-007 Public-repo safety default
-- **Decision:** Until the founder makes the repo private, `.gitignore` excludes `private/`, `app/baseline/`, data snapshots and extracted content; CI secret scan runs on every push.
+- **Decision:** Until the founder makes the repo private, `.gitignore` excludes `private/`, `app/baseline/`, data snapshots and extracted content; CI secret scan runs on every push; `check_project.py` blocks tracked files that look like personal data or course material.
+- **Alternatives:** see DE-0002 (separate private data repo; encrypting files in git).
 
 ### ADR-008 Hebrew-only UI
 - **Decision:** All learner-facing text Hebrew RTL; no i18n framework yet, but strings kept in one module per app to allow later extraction.
+- **Alternatives:** bilingual UI from day one (rejected by the founder, 2026-12-01); i18n framework now with Hebrew only (deferred: cost without a second language).
 
 ### ADR-009 Single source of truth for tasks
 - **Decision:** `project-management/TASK_BOARD.md` is authoritative; CI validates it.
+- **Alternatives:** GitHub Issues/Projects as the source (rejected: not readable offline by every session, not checkable in CI without API tokens); both equal (rejected: drift). Event: DE-0005.
+
+### ADR-010 Auditor isolation by worktree and detection
+- **Context:** Gate A found that auditors with Bash can modify what they review (S-01, Q-04). Claude Code cannot restrict Bash to read-only commands.
+- **Decision:** Auditors have no Edit/Write tools, run with `isolation: worktree`, and the orchestrator snapshots the local tree, HEAD and `git ls-remote` before and after; any change voids the audit. Branch protection on `main` (after the visibility decision) removes the remaining push risk.
+- **Alternatives:** remove Bash (rejected: auditors must run tests themselves, AUDIT_POLICY §5.2); a Bash allow-list hook (rejected as sole control: bypassable, see S-02); separate GitHub token without write scope (not available in this environment).
+- **Residual risk:** until branch protection, an auditor could push to a branch before detection. Event: DE-0006.

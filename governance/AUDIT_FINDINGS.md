@@ -4,9 +4,33 @@
 
 | Finding | From audit | Severity | Summary | Owner | Plan / due | Status | Closed by |
 |---|---|---|---|---|---|---|---|
-| F-0001 | AUD-P0-001 | High | Repository is public; personal data and copyrighted course content must not be committed | founder (visibility) / security-engineer | Founder to make repo private; ADR-007 meanwhile | Open | — |
-| F-0002 | AUD-P0-001 | High | Product source not under version control (lives in another project) | backend-engineer | T-008 after F-0001 | Open | — |
-| F-0003 | AUD-P0-001 | Medium | Learner-model parameters uncalibrated, no eval harness | ai-engineer | T-203/T-204 | Open | — |
-| F-0004 | AUD-P0-001 | Medium | Branch protection not configured/verified | security-engineer | After F-0001 | Open | — |
+| F-0001 | SELF-P0-001; confirmed AUD-TASK-0001 (S-10) | High | Repository is public; personal data and copyrighted course content must not be committed | founder (visibility) / security-engineer | Founder to make repo private; ADR-007 meanwhile | Open | — |
+| F-0002 | SELF-P0-001 | High | Product source not under version control (lives in another project) | backend-engineer | T-008 after F-0001 | Open | — |
+| F-0003 | SELF-P0-001 | Medium | Learner-model parameters uncalibrated, no eval harness | ai-engineer | T-203/T-204 | Open | — |
+| F-0004 | SELF-P0-001; confirmed AUD-TASK-0001 (S-10) | Medium | Branch protection not configured/verified | security-engineer | After F-0001 | Open | — |
 
-Findings from Gate A of the foundation PR are appended below by the reviewers' records.
+`SELF-…` sources are self-assessments, not audits; those findings stay open until an audit confirms or closes them.
+
+### Gate A, foundation PR #1 (AUD-TASK-0001 security-privacy, AUD-TASK-0002 code-quality)
+
+Status "Fixed – pending verification" means the implementer has changed the code; it closes only when a *different* reviewer's sealed record confirms it.
+
+| Finding | From audit | Severity | Summary | Owner | Plan / due | Status | Closed by |
+|---|---|---|---|---|---|---|---|
+| F-0005 | AUD-TASK-0001 S-01 / AUD-TASK-0002 Q-04 | High | Auditors had Bash and could modify what they review | security-engineer | ADR-010: worktree isolation + before/after detection (d39c085); residual push risk until branch protection | Fixed – pending verification | — |
+| F-0006 | AUD-TASK-0002 Q-01 / AUD-TASK-0001 S-04 | High | Chain blind to tail deletion and consistent rewrite | backend-engineer | `check_append_only.py` in CI (d39c085); demo in QUALITY_REPORT | Fixed – pending verification | — |
+| F-0007 | AUD-TASK-0002 Q-05 | High | Development agents missing required fields | project-manager | Fields added (d39c085) | Fixed – pending verification | — |
+| F-0008 | AUD-TASK-0001 S-02 / Q-02 | Medium | Hook ignored Bash | security-engineer | Best-effort Bash rule; CI is authoritative (d39c085) | Fixed – pending verification | — |
+| F-0009 | AUD-TASK-0001 S-03 / Q-03 | Medium (Low in S-03) | Hook failed open (cwd root, malformed chain) | backend-engineer | Root from file location; fail closed (d39c085) | Fixed – pending verification | — |
+| F-0010 | AUD-TASK-0001 S-05 / Q-15 | Medium | CI actions pinned by tag; duplicate runs | qa-engineer | SHA pins; push limited to main (d39c085) | Fixed – pending verification | — |
+| F-0011 | AUD-TASK-0001 S-06 | Medium | No guard against committing personal data / course material | security-engineer | Data-safety check + .gitignore (d39c085) | Fixed – pending verification | — |
+| F-0012 | AUD-TASK-0002 Q-06, Q-07, Q-09 | Medium | check_project bypasses (any PASS satisfies any task; partial field check; table parsing) | qa-engineer | Rewritten (d39c085) | Fixed – pending verification | — |
+| F-0013 | AUD-TASK-0002 Q-08 | Medium | Tests miss real defects (5/10 mutants survived) | qa-engineer | 41 tests incl. hardening and git-anchor tests (d39c085) | Fixed – pending verification | — |
+| F-0014 | AUD-TASK-0002 Q-10 | Medium | ADRs without alternatives; ADR-009 without event | product-architect | Alternatives added; DE-0005 | Fixed – pending verification | — |
+| F-0015 | AUD-TASK-0002 Q-14 | Medium | Sealed report not bound to reviewer output | chief-auditor | Report SHA-256 in PR body; Gate B transcript comparison (AUDIT_POLICY §6) | Fixed – pending verification | — |
+| F-0016 | AUD-TASK-0001 S-07 | Low | Public docs hold more personal learning detail than needed | founder | Founder to accept, or move PHASE0 §1/§3 detail to `private/` | Open – founder decision | — |
+| F-0017 | AUD-TASK-0001 S-08 | Low | `.env` deny only for Read; no Bash deny rules | security-engineer | Bash deny rules added (d39c085) | Fixed – pending verification | — |
+| F-0018 | AUD-TASK-0002 Q-11 | Low | F-0001..F-0004 cited a non-audit ID | project-manager | Relabelled SELF-P0-001 | Fixed – pending verification | — |
+| F-0019 | AUD-TASK-0002 Q-12 | Low | Injected-violation demo not recorded | qa-engineer | Recorded in QUALITY_REPORT | Fixed – pending verification | — |
+| F-0020 | AUD-TASK-0002 Q-13 | Low | Completed rule inconsistent between skill and board | project-manager | Board rule states audit + merge | Fixed – pending verification | — |
+| F-0021 | AUD-TASK-0002 Q-15 | Low | verify/append robustness (types, paths, atomicity) | backend-engineer | d39c085 | Fixed – pending verification | — |

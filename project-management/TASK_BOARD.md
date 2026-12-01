@@ -4,18 +4,18 @@
 
 Rules (enforced by `scripts/check_project.py` in CI):
 - Status ∈ Backlog · Ready · In Progress · Blocked · In Review · Completed
-- A task may be **Completed** only if its Verification cell names an audit record (`AUD-…`) with verdict PASS or CONDITIONAL PASS.
+- A task may be **Completed** only when (a) its Verification cell cites an audit record whose `requirements` list the task ID, (b) the newest such record has verdict PASS or CONDITIONAL PASS (CONDITIONAL PASS findings must be in `governance/AUDIT_FINDINGS.md`), and (c) the PR is merged to `main`. CI checks (a) and (b); (c) is checked by the reviewer of the board change.
 - Dependencies must reference existing task IDs.
 
 | ID | Description | Priority | Dependencies | Agent | Status | Acceptance criteria | Verification |
 |---|---|---|---|---|---|---|---|
-| T-001 | Phase 0 current-state audit and repository map | P0 | — | product-architect | In Review | Inventory of assets, map of built app, strengths/weaknesses with evidence labels | Pending AUD-TASK-0001 |
-| T-002 | Project-management files (11) with defined purposes | P0 | T-001 | project-manager | In Review | All 11 files exist, each states its purpose; check script passes | Pending AUD-TASK-0001 |
-| T-003 | Development agent definitions | P0 | — | project-manager | In Review | Each agent: responsibility, inputs/outputs, tools, data access, escalation, evaluation | Pending AUD-TASK-0001 |
-| T-004 | Audit council agents + governance docs (7) | P0 | — | project-manager | In Review | 8 auditor definitions; 7 governance docs; reviewers have no write tools | Pending AUD-TASK-0001 |
-| T-005 | Hash-chained audit trail + tests + protecting hook | P0 | — | backend-engineer | In Review | Append/verify CLI; tamper and deletion detected in tests; hook blocks edits to sealed records | Pending AUD-TASK-0001 |
-| T-006 | CI: tests, project checks, audit-chain verify, secret scan | P0 | T-005 | qa-engineer | In Review | Workflow runs green on PR; failure on injected violation demonstrated locally | Pending AUD-TASK-0001 |
-| T-007 | Unified instructions: CLAUDE.md, CONTRIBUTING, SECURITY, PR template, session-start skill | P0 | T-002 | technical-writer | In Review | Session-start procedure lists files to read; approval boundaries stated once | Pending AUD-TASK-0001 |
+| T-001 | Phase 0 current-state audit and repository map | P0 | — | product-architect | In Review | Inventory of assets, map of built app, strengths/weaknesses with evidence labels | AUD-TASK-0001 FAIL, AUD-TASK-0002 FAIL; fixes in d39c085, re-verification pending |
+| T-002 | Project-management files (11) with defined purposes | P0 | T-001 | project-manager | In Review | All 11 files exist, each states its purpose; check script passes | AUD-TASK-0001 FAIL, AUD-TASK-0002 FAIL; fixes in d39c085, re-verification pending |
+| T-003 | Development agent definitions | P0 | — | project-manager | In Review | Each agent: responsibility, inputs/outputs, tools, data access, escalation, evaluation | AUD-TASK-0001 FAIL, AUD-TASK-0002 FAIL; fixes in d39c085, re-verification pending |
+| T-004 | Audit council agents + governance docs (7) | P0 | — | project-manager | In Review | 8 auditor definitions; 7 governance docs; reviewers have no Edit/Write tools, run in an isolated worktree, and any change they make is detected and voids the audit (ADR-010) | AUD-TASK-0001 FAIL, AUD-TASK-0002 FAIL; fixes in d39c085, re-verification pending |
+| T-005 | Hash-chained audit trail + tests + protecting hook | P0 | — | backend-engineer | In Review | Append/verify CLI; tamper and deletion detected in tests; hook blocks edits to sealed records | AUD-TASK-0001 FAIL, AUD-TASK-0002 FAIL; fixes in d39c085, re-verification pending |
+| T-006 | CI: tests, project checks, audit-chain verify, secret scan | P0 | T-005 | qa-engineer | In Review | Workflow runs green on PR; failure on injected violation demonstrated locally | AUD-TASK-0001 FAIL, AUD-TASK-0002 FAIL; fixes in d39c085, re-verification pending |
+| T-007 | Unified instructions: CLAUDE.md, CONTRIBUTING, SECURITY, PR template, session-start skill | P0 | T-002 | technical-writer | In Review | Session-start procedure lists files to read; approval boundaries stated once | AUD-TASK-0001 FAIL, AUD-TASK-0002 FAIL; fixes in d39c085, re-verification pending |
 | T-008 | Import artifact source (`_mvp`, builds, e2e) into repo | P0 | — | backend-engineer | Blocked | Reproducible build producing byte-identical or explained-diff artifact | Blocked: repo is public; needs founder decision + export from other project |
 | T-101 | Notebook OCR/vision accuracy study design (20 pages) | P1 | T-001 | ai-engineer | Backlog | Protocol, metrics, consent for using personal pages | — |
 | T-102 | Pricing / willingness-to-pay pre-sale design | P2 | — | product-researcher | Backlog | Survey + landing copy draft in Hebrew | — |
