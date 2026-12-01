@@ -26,3 +26,21 @@ coverage/
 
 # Claude local settings
 .claude/settings.local.json
+
+# Data-safety: course material and personal files (also enforced by scripts/check_project.py)
+*.pdf
+*.heic
+*.heif
+*.jpg
+*.jpeg
+*.png
+!docs/assets/**
+*.note
+*.mp4
+*.mov
+*.m4a
+courses.json
+קורסים.json
+מעקב שליטה בחומר.md
+*.jsonl.tmp
+.claude/worktrees/
