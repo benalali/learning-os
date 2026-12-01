@@ -12,7 +12,8 @@ description: Resume Learning OS work safely at the start of any session: read pl
    git status --short && git branch --show-current && git log --oneline -10
    git fetch origin --prune && git status -sb
    python3 scripts/audit/audit_chain.py verify --strict
-   python3 scripts/check_project.py
+   python3 scripts/check_project.py --since main
+   python3 scripts/audit/check_append_only.py main
    ```
    Check open PRs: `gh api repos/benalali/learning-os/pulls?state=open`.
 4. If the audit chain or project check fails, that is the first task (record a finding; do not continue other work).

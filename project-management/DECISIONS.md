@@ -13,7 +13,7 @@
 | ADR-007 | Personal data and course material stay out of git while the repo is public | Accepted (safety default) | 2026-12-01 |
 | ADR-008 | Hebrew-only learner UI | Accepted (founder instruction) | 2026-12-01 |
 | ADR-009 | TASK_BOARD.md is the authoritative task status; GitHub issues mirror it | Accepted | 2026-12-01 |
-| ADR-010 | Auditors isolated by worktree + change detection (Bash not technically restrictable) | Accepted, residual risk awaiting founder | 2026-12-01 |
+| ADR-010 | Auditors spawned as named agent type, isolated by worktree + change detection | Proposed, awaiting founder (DE-0007) | 2026-12-01 |
 
 ---
 
@@ -58,6 +58,6 @@
 
 ### ADR-010 Auditor isolation by worktree and detection
 - **Context:** Gate A found that auditors with Bash can modify what they review (S-01, Q-04). Claude Code cannot restrict Bash to read-only commands.
-- **Decision:** Auditors have no Edit/Write tools, run with `isolation: worktree`, and the orchestrator snapshots the local tree, HEAD and `git ls-remote` before and after; any change voids the audit. Branch protection on `main` (after the visibility decision) removes the remaining push risk.
+- **Decision:** Auditors are spawned as their named agent type (no Edit/Write, no connectors), run with `isolation: worktree`, and the orchestrator snapshots the local tree, HEAD and `git ls-remote` before and after; any change voids the audit. Branch protection on `main` (after the visibility decision) removes the remaining push risk.
 - **Alternatives:** remove Bash (rejected: auditors must run tests themselves, AUDIT_POLICY §5.2); a Bash allow-list hook (rejected as sole control: bypassable, see S-02); separate GitHub token without write scope (not available in this environment).
 - **Residual risk:** until branch protection, an auditor could push to a branch before detection. Event: DE-0006.

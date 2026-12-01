@@ -43,7 +43,7 @@ Everything else: decide, record the decision (`/record-decision`), and continue.
 
 ```
 python3 -m unittest discover -s tests -v      # governance tooling tests
-python3 scripts/check_project.py              # planning/task-board/audit-record checks
+python3 scripts/check_project.py --since main # planning/task-board/audit-record/data-safety checks
 python3 scripts/audit/audit_chain.py verify --strict   # tamper-evident audit trail
 python3 scripts/audit/check_append_only.py main        # nothing sealed was edited or removed vs main
 ```

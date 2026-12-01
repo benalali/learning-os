@@ -43,3 +43,4 @@ courses.json
 קורסים.json
 מעקב שליטה בחומר.md
 *.jsonl.tmp
+.claude/worktrees/

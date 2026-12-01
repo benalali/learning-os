@@ -17,7 +17,7 @@ Status "Fixed – pending verification" means the implementer has changed the co
 
 | Finding | From audit | Severity | Summary | Owner | Plan / due | Status | Closed by |
 |---|---|---|---|---|---|---|---|
-| F-0005 | AUD-TASK-0001 S-01 / AUD-TASK-0002 Q-04 | High | Auditors had Bash and could modify what they review | security-engineer | ADR-010: worktree isolation + before/after detection (d39c085); residual push risk until branch protection | Fixed – pending verification | — |
+| F-0005 | AUD-TASK-0001 S-01 / AUD-TASK-0002 Q-04 | High | Auditors had Bash and could modify what they review | security-engineer | ADR-010: worktree isolation + before/after detection (d39c085); residual push risk until branch protection | Partly resolved per AUD-TASK-0003; continues as F-0022 | — |
 | F-0006 | AUD-TASK-0002 Q-01 / AUD-TASK-0001 S-04 | High | Chain blind to tail deletion and consistent rewrite | backend-engineer | `check_append_only.py` in CI (d39c085); demo in QUALITY_REPORT | Fixed – pending verification | — |
 | F-0007 | AUD-TASK-0002 Q-05 | High | Development agents missing required fields | project-manager | Fields added (d39c085) | Fixed – pending verification | — |
 | F-0008 | AUD-TASK-0001 S-02 / Q-02 | Medium | Hook ignored Bash | security-engineer | Best-effort Bash rule; CI is authoritative (d39c085) | Fixed – pending verification | — |
@@ -34,3 +34,15 @@ Status "Fixed – pending verification" means the implementer has changed the co
 | F-0019 | AUD-TASK-0002 Q-12 | Low | Injected-violation demo not recorded | qa-engineer | Recorded in QUALITY_REPORT | Fixed – pending verification | — |
 | F-0020 | AUD-TASK-0002 Q-13 | Low | Completed rule inconsistent between skill and board | project-manager | Board rule states audit + merge | Fixed – pending verification | — |
 | F-0021 | AUD-TASK-0002 Q-15 | Low | verify/append robustness (types, paths, atomicity) | backend-engineer | d39c085 | Fixed – pending verification | — |
+
+### Gate A re-verification, PR #1 (AUD-TASK-0003 security-privacy)
+
+| Finding | From audit | Severity | Summary | Owner | Plan / due | Status | Closed by |
+|---|---|---|---|---|---|---|---|
+| F-0022 | AUD-TASK-0003 S2-01 | High | Tool restriction not bound to spawned reviewers; connectors outside detection; ignored files not snapshotted | security-engineer | Skill spawns named agent type, `--ignored` snapshot, limits documented (DE-0007). **Cannot be met in the cloud session that ran Gate A**: it does not offer the project's agent types. Re-run Gate A from a session that loads `.claude/agents/` (e.g. Claude Code opened in the repo) | Open – blocks T-004 | — |
+| F-0023 | AUD-TASK-0003 S2-02 | Medium | Force-push could rewrite PR-branch-only records unnoticed | backend-engineer | CI also checks against the previous PR head; test added; deny `git push * +*`; branch protection (F-0004) | Fixed – pending verification | — |
+| F-0024 | AUD-TASK-0003 S2-03 | Low | Sanctioned-command exemption abusable via `$()`, backticks, newline; `find -delete` | backend-engineer | Patterns tightened; tests added | Fixed – pending verification | — |
+| F-0025 | AUD-TASK-0003 S2-04 | Low | Deny rules miss push/env variants | security-engineer | Variants added; docs say "partly deter" | Fixed – pending verification | — |
+| F-0026 | AUD-TASK-0003 S2-05 | Low | Data-safety guard HEAD-only, narrow extension list | qa-engineer | `--since BASE` scans every commit in range; list widened; test added | Fixed – pending verification | — |
+| F-0027 | AUD-TASK-0003 S2-06 | Low | DE-0006 overstated as accepted | security-engineer | DE-0007 correction | Fixed – pending verification | — |
+| F-0028 | AUD-TASK-0003 S2-08 | Info | Action tag↔SHA mapping not verified by the reviewer | chief-auditor | Orchestrator evidence: `git ls-remote https://github.com/<repo> refs/tags/<tag>` returns exactly the pinned SHAs for checkout v4.2.2, setup-python v5.6.0, gitleaks-action v2.3.9. Chief Auditor to confirm at Gate B | Evidence supplied – pending verification | — |

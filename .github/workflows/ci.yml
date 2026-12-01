@@ -23,13 +23,25 @@ jobs:
       - name: Unit tests (governance tooling)
         run: python3 -m unittest discover -s tests -v
       - name: Project, task-board, audit-record and data-safety checks
-        run: python3 scripts/check_project.py
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: python3 scripts/check_project.py --since "$BASE"
       - name: Audit chain integrity (strict, in-tree)
         run: python3 scripts/audit/audit_chain.py verify --strict
       - name: Audit trail append-only vs git history
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-        run: python3 scripts/audit/check_append_only.py "$BASE" HEAD
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: python3 scripts/audit/check_append_only.py "$BASE" "$HEAD_SHA"
+      - name: Audit trail append-only vs previous PR head (catches force-push rewrites)
+        if: github.event_name == 'pull_request' && github.event.action == 'synchronize'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "$BEFORE" || { echo "previous PR head $BEFORE not fetchable; refusing (force-push?)"; exit 1; }
+          fi
+          python3 scripts/audit/check_append_only.py "$BEFORE" "${{ github.event.pull_request.head.sha }}"
 
   secrets:
     name: Secret scan

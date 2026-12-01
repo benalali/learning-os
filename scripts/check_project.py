@@ -10,7 +10,7 @@
 3. Every file in the review directories is a valid audit record: all mandatory
    front-matter fields (AUDIT_POLICY §2), a valid verdict, unique audit_id,
    reviewer different from implementer (case-insensitive).
-4. Data-safety guard: no tracked files with extensions or names that indicate
+4. Data-safety guard (with --since BASE also over every commit in BASE..HEAD): no files with extensions or names that indicate
    personal learning data or third-party course material, and no large files
    (SECURITY.md, ADR-007).
 """
@@ -39,7 +39,9 @@ REVIEW_DIRS = ["task-reviews", "daily-reviews", "phase-reviews", "security-revie
 AUDIT_ID_RE = re.compile(r"AUD-(TASK|DAY|PHASE|SEC|REL)-\d{4}")
 TASK_COLS = ["ID", "Description", "Priority", "Dependencies", "Agent", "Status",
              "Acceptance criteria", "Verification"]
-FORBIDDEN_EXT = {".pdf", ".heic", ".heif", ".jpg", ".jpeg", ".png", ".note", ".mp4", ".mov", ".m4a", ".docx", ".pptx", ".xlsx"}
+FORBIDDEN_EXT = {".pdf", ".heic", ".heif", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".tif", ".tiff", ".note",
+                 ".mp4", ".mov", ".m4a", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".csv", ".zip",
+                 ".epub", ".txt"}
 FORBIDDEN_NAMES = {"courses.json", "קורסים.json", "מעקב שליטה בחומר.md"}
 ALLOWED_ASSET_PREFIXES = ("docs/assets/",)
 MAX_BYTES = 1_000_000
@@ -125,19 +127,51 @@ def audit_records(root: Path) -> tuple[dict[str, tuple[Path, dict]], list[str]]:
     return out, errs
 
 
-def norm(name: str) -> str:
-    return re.sub(r"\s+", " ", name.strip().lower())
+def role_tokens(name: str) -> set[str]:
+    """Role names in a reviewer/implementer field: split on separators and words like 'instance'."""
+    noise = {"re-verification", "instance", "acting", "as", "roles", "role", "and", "session", "claude"}
+    return {t for t in re.split(r"[\s/,()]+", name.strip().lower()) if t and t not in noise}
+
+
+class GitError(Exception):
+    pass
 
 
 def tracked_files(root: Path) -> list[str]:
     try:
         res = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, check=True)
-    except (OSError, subprocess.CalledProcessError):
-        return []
+    except (OSError, subprocess.CalledProcessError) as e:
+        raise GitError(f"git ls-files failed in {root}: {e}") from e
     return [p for p in res.stdout.decode().split("\0") if p]
 
 
-def check(root: Path) -> list[str]:
+def range_added_files(root: Path, base: str) -> list[str]:
+    """Every path added or modified in any commit of base..HEAD (catches files added then removed)."""
+    if not base or set(base) == {"0"}:
+        rev = ["HEAD"]
+    else:
+        rev = [f"{base}..HEAD"]
+    res = subprocess.run(["git", "log", "--format=", "--name-only", "--diff-filter=AMR", "-z", *rev],
+                         cwd=root, capture_output=True, check=False)
+    if res.returncode != 0:
+        raise GitError(f"git log {' '.join(rev)} failed: {res.stderr.decode().strip()}")
+    return sorted({p.strip() for p in res.stdout.decode().split("\0") if p.strip()})
+
+
+def data_safety(paths: list[str], root: Path, where: str) -> list[str]:
+    errs = []
+    for path in paths:
+        p = Path(path)
+        if path.startswith(ALLOWED_ASSET_PREFIXES):
+            continue
+        if p.suffix.lower() in FORBIDDEN_EXT or p.name in FORBIDDEN_NAMES:
+            errs.append(f"data-safety: {where} file '{path}' looks like personal data or course material (SECURITY.md)")
+        elif where == "tracked" and (root / p).is_file() and (root / p).stat().st_size > MAX_BYTES:
+            errs.append(f"data-safety: tracked file '{path}' is larger than {MAX_BYTES} bytes")
+    return errs
+
+
+def check(root: Path, since: str | None = None) -> list[str]:
     errs: list[str] = []
     for rel in REQUIRED:
         p = root / rel
@@ -153,8 +187,15 @@ def check(root: Path) -> list[str]:
                 errs.append(f"{rel}: front matter missing '{k}'")
         if fm.get("verdict") and fm["verdict"] not in VERDICTS:
             errs.append(f"{rel}: invalid verdict '{fm['verdict']}'")
-        if fm.get("reviewer") and fm.get("implementer") and norm(fm["reviewer"]) in norm(fm["implementer"]):
-            errs.append(f"{rel}: reviewer '{fm['reviewer']}' is (part of) the implementer; self-approval forbidden")
+        if fm.get("reviewer") and fm.get("implementer"):
+            shared = role_tokens(fm["reviewer"]) & role_tokens(fm["implementer"])
+            if shared:
+                errs.append(f"{rel}: reviewer and implementer share role(s) {sorted(shared)}; self-approval forbidden")
+        if fm.get("date") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", fm["date"]):
+            errs.append(f"{rel}: date '{fm['date']}' is not YYYY-MM-DD")
+        for k in ("requirements", "files_examined", "tests_executed"):
+            if fm.get(k, "").replace(" ", "") in {"[]", "''", '""'}:
+                errs.append(f"{rel}: front matter '{k}' is empty")
 
     findings_path = root / "governance/AUDIT_FINDINGS.md"
     findings = findings_path.read_text(encoding="utf-8") if findings_path.is_file() else ""
@@ -186,26 +227,29 @@ def check(root: Path) -> list[str]:
                         errs.append(f"{tid}: unknown dependency {d}")
                 if status == "Completed":
                     errs += completed_rule(tid, verification, records, findings)
-    for path in tracked_files(root):
-        p = Path(path)
-        if path.startswith(ALLOWED_ASSET_PREFIXES):
-            continue
-        if p.suffix.lower() in FORBIDDEN_EXT or p.name in FORBIDDEN_NAMES:
-            errs.append(f"data-safety: tracked file '{path}' looks like personal data or course material (SECURITY.md)")
-        elif (root / p).is_file() and (root / p).stat().st_size > MAX_BYTES:
-            errs.append(f"data-safety: tracked file '{path}' is larger than {MAX_BYTES} bytes")
+    try:
+        current = set(tracked_files(root))
+    except GitError as e:
+        return errs + [f"data-safety: cannot list tracked files ({e}); guard not run"]
+    errs += data_safety(sorted(current), root, "tracked")
+    if since is not None:
+        try:
+            errs += data_safety([p for p in range_added_files(root, since) if p not in current], root, "history")
+        except GitError as e:
+            errs.append(f"data-safety: cannot scan history ({e})")
     return errs
 
 
 def completed_rule(tid: str, verification: str, records: dict, findings: str) -> list[str]:
     cited = [c for c in dict.fromkeys(m.group(0) for m in AUDIT_ID_RE.finditer(verification)) if c in records]
-    relevant = [c for c in cited if re.search(rf"\b{re.escape(tid)}\b", records[c][1].get("requirements", ""))]
-    if not relevant:
+    names = lambda c: re.search(rf"\b{re.escape(tid)}\b", records[c][1].get("requirements", ""))  # noqa: E731
+    if not [c for c in cited if names(c)]:
         return [f"{tid}: Completed without a cited audit record whose requirements include {tid}"]
+    relevant = [c for c in records if names(c)]  # every record for the task counts, cited or not
     newest = max(relevant, key=lambda c: (records[c][1].get("date", ""), int(c[-4:])))
     verdict = records[newest][1].get("verdict")
     if verdict not in APPROVING:
-        return [f"{tid}: Completed but newest cited audit {newest} has verdict {verdict}"]
+        return [f"{tid}: Completed but newest audit {newest} for it has verdict {verdict}"]
     if verdict == "CONDITIONAL PASS" and newest not in findings:
         return [f"{tid}: CONDITIONAL PASS {newest} has no entries in governance/AUDIT_FINDINGS.md"]
     return []
@@ -213,7 +257,13 @@ def completed_rule(tid: str, verification: str, records: dict, findings: str) ->
 
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
-    errs = check(root)
+    since = None
+    if len(sys.argv) == 3 and sys.argv[1] == "--since":
+        since = sys.argv[2]
+    elif len(sys.argv) != 1:
+        print("usage: check_project.py [--since BASE]", file=sys.stderr)
+        return 2
+    errs = check(root, since)
     if errs:
         print("PROJECT CHECK: FAIL", file=sys.stderr)
         for e in errs:

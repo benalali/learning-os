@@ -47,6 +47,7 @@ class TempRepo:
     def __enter__(self) -> Path:
         self.dir = Path(tempfile.mkdtemp())
         (self.dir / ".claude/audits/task-reviews").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=self.dir, check=True)
         return self.dir
 
     def __exit__(self, *exc) -> None:
@@ -327,6 +328,45 @@ class GitAnchorTests(unittest.TestCase):
         self.assertTrue(check_append_only.check(self.r, "0" * 40))
 
 
+    def test_force_push_rewrite_of_branch_only_record_detected(self):
+        """S2-02: records that exist only on the PR branch, rewritten by a force-push."""
+        c = write(self.r, ".claude/audits/task-reviews/C.md", "verdict: FAIL")
+        audit_chain.append(self.r, [c])
+        self.commit("seal C on branch")
+        before = git(self.r, "rev-parse", "HEAD")  # previous PR head, as GitHub reports it
+        git(self.r, "reset", "-q", "--hard", self.base)  # rewrite history
+        c = write(self.r, ".claude/audits/task-reviews/C.md", "verdict: PASS")
+        audit_chain.append(self.r, [c])
+        self.commit("rewritten")
+        self.assertEqual(check_append_only.check(self.r, self.base), [])  # base-only check is blind …
+        problems = check_append_only.check(self.r, before)  # … the previous-head check is not
+        self.assertTrue(any("C.md" in p and "modified" in p for p in problems), problems)
+
+    def test_pr_merge_commit_walks_branch_commits(self):
+        """Q2-01: CI tests a merge commit whose first parent is the base; commits inside the PR still count."""
+        git(self.r, "checkout", "-q", "-b", "pr")
+        c = write(self.r, ".claude/audits/task-reviews/C.md", "verdict: FAIL")
+        audit_chain.append(self.r, [c])
+        self.commit("seal FAIL")
+        cp = self.r / ".claude/audits/chain.jsonl"
+        cp.write_text("\n".join(cp.read_text().splitlines()[:2]) + "\n")
+        c.unlink()
+        self.commit("quietly drop it")
+        git(self.r, "checkout", "-q", "main")
+        write(self.r, "other.md", "x")
+        self.commit("main moves on")
+        base = git(self.r, "rev-parse", "HEAD")
+        git(self.r, "merge", "-q", "--no-ff", "-m", "merge pr", "pr")
+        problems = check_append_only.check(self.r, base)
+        self.assertTrue(any("C.md" in p for p in problems), problems)
+
+    def test_unknown_base_is_a_clean_failure(self):
+        out = subprocess.run([sys.executable, str(ROOT / "scripts/audit/check_append_only.py"), "deadbeef"],
+                             cwd=self.r, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("git failed", out.stderr)
+        self.assertNotIn("Traceback", out.stderr)
+
 class HookHardeningTests(unittest.TestCase):
     def test_root_comes_from_hook_location(self):
         self.assertEqual(protect_audits.ROOT, ROOT)
@@ -356,12 +396,39 @@ class HookHardeningTests(unittest.TestCase):
             p = {"tool_name": "Edit", "cwd": str(r), "tool_input": {"file_path": str(r / "link/task-reviews/A.md")}}
             self.assertEqual(protect_audits.decide(p, r)[0], 2)
 
+    def test_malformed_payload_shapes_block(self):
+        """Q2-08a: unexpected shapes fail closed instead of crashing (exit 1 = non-blocking)."""
+        for p in ([], {"tool_name": "Edit", "tool_input": "x"}, {"tool_name": "Bash", "tool_input": ["rm"]}):
+            self.assertEqual(protect_audits.decide(p)[0], 2, p)
+
+    def test_case_insensitive_sealed_path(self):
+        """Q2-08b: macOS default filesystems are case-insensitive."""
+        with TempRepo() as r:
+            a = write(r, ".claude/audits/task-reviews/AUD-TASK-0001.md", "x")
+            audit_chain.append(r, [a])
+            p = {"tool_name": "Edit", "cwd": str(r), "tool_input": {"file_path": str(r / ".claude/audits/task-reviews/aud-task-0001.md")}}
+            self.assertEqual(protect_audits.decide(p, r)[0], 2)
+
+    def test_notebook_path_is_checked(self):
+        with TempRepo() as r:
+            a = write(r, ".claude/audits/task-reviews/N.json", "{}")
+            audit_chain.append(r, [a])
+            p = {"tool_name": "NotebookEdit", "cwd": str(r), "tool_input": {"notebook_path": str(a)}}
+            self.assertEqual(protect_audits.decide(p, r)[0], 2)
+
     def test_bash_best_effort(self):
         bad = ["rm .claude/audits/task-reviews/A.md", "sed -i 's/FAIL/PASS/' .claude/audits/task-reviews/A.md",
                "echo x >> .claude/audits/chain.jsonl", "git checkout -- .claude/audits", "mv .claude/audits/a .claude/audits/b",
                "python3 -c \"open('.claude/audits/chain.jsonl','w')\""]
         ok = ["cat .claude/audits/task-reviews/A.md", "git add .claude/audits", "ls .claude/audits",
-              "python3 scripts/audit/audit_chain.py append .claude/audits/task-reviews/N.md", "rm -rf build/", "git diff main -- .claude/audits"]
+              "python3 scripts/audit/audit_chain.py append .claude/audits/task-reviews/N.md", "rm -rf build/", "git diff main -- .claude/audits",
+              "grep -r verdict .claude/audits 2>/dev/null", "ls .claude/audits 2>&1 | head"]
+        bad += ["python3 scripts/audit/audit_chain.py append .claude/audits/x.md $(rm .claude/audits/chain.jsonl)",
+                "python3 scripts/audit/audit_chain.py append .claude/audits/x.md `rm .claude/audits/chain.jsonl`",
+                "python3 scripts/audit/audit_chain.py append .claude/audits/x.md\nrm .claude/audits/chain.jsonl",
+                "find .claude/audits -name 'AUD-*' -delete",
+                "find .claude/audits -name '*.md' -exec sh -c ':> {}' \\;",
+                "python3 -c \"import os; os.truncate('.claude/audits/chain.jsonl', 0)\""]
         for c in bad:
             self.assertEqual(protect_audits.decide({"tool_name": "Bash", "tool_input": {"command": c}})[0], 2, c)
         for c in ok:
@@ -398,7 +465,29 @@ class ProjectCheckHardeningTests(unittest.TestCase):
     def test_newest_fail_blocks(self):
         recs = {"AUD-TASK-0001": self.rec("AUD-TASK-0001"), "AUD-TASK-0002": self.rec("AUD-TASK-0002", "FAIL")}
         e = self.errs("| T-001 | d | P0 | — | a | Completed | c | AUD-TASK-0001, AUD-TASK-0002 |\n", recs)
-        self.assertTrue(any("newest cited audit AUD-TASK-0002" in x for x in e), e)
+        self.assertTrue(any("newest audit AUD-TASK-0002" in x for x in e), e)
+
+    def test_uncited_newer_fail_still_blocks(self):
+        """Q2-04a: leaving a newer FAIL out of the Verification cell does not help."""
+        recs = {"AUD-TASK-0001": self.rec("AUD-TASK-0001"), "AUD-TASK-0002": self.rec("AUD-TASK-0002", "FAIL")}
+        e = self.errs("| T-001 | d | P0 | — | a | Completed | c | AUD-TASK-0001 |\n", recs)
+        self.assertTrue(any("newest audit AUD-TASK-0002" in x for x in e), e)
+
+    def test_self_approval_by_role_tokens(self):
+        """Q2-04b: superset names are caught; unrelated substrings are not false positives."""
+        bad = self.rec("AUD-TASK-0001", reviewer="project-manager (acting as auditor)").replace(
+            "implementer: backend-engineer", "implementer: project-manager")
+        e = self.errs("| T-001 | d | P0 | — | a | Ready | c | — |\n", {"AUD-TASK-0001": bad})
+        self.assertTrue(any("self-approval" in x for x in e), e)
+        ok = self.rec("AUD-TASK-0001", reviewer="ux").replace("implementer: backend-engineer", "implementer: linux-dev")
+        e = self.errs("| T-001 | d | P0 | — | a | Ready | c | — |\n", {"AUD-TASK-0001": ok})
+        self.assertFalse(any("self-approval" in x for x in e), e)
+
+    def test_date_and_empty_lists_validated(self):
+        r = self.rec("AUD-TASK-0001").replace("date: 2026-12-01", "date: yesterday")
+        r = r.replace("files_examined: [", "files_examined: []\nx_old: [")
+        e = self.errs("| T-001 | d | P0 | — | a | Ready | c | — |\n", {"AUD-TASK-0001": r})
+        self.assertTrue(any("YYYY-MM-DD" in x for x in e), e)
 
     def test_conditional_pass_needs_findings(self):
         recs = {"AUD-TASK-0001": self.rec("AUD-TASK-0001", '"CONDITIONAL PASS"')}
@@ -440,6 +529,36 @@ class ProjectCheckHardeningTests(unittest.TestCase):
             self.assertTrue(any("lecture.pdf" in x for x in e), e)
             self.assertTrue(any("courses.json" in x for x in e), e)
             self.assertFalse(any("diagram.png" in x for x in e), e)
+
+    def test_large_file_and_bad_audit_id(self):
+        """Q2-07: CP7 (>1 MB guard) and CP11 (audit_id format) mutants."""
+        with TempRepo() as r:
+            self.repo(r, "| T-001 | d | P0 | — | a | Ready | c | — |\n",
+                      {"AUD-TASK-0001": self.rec("AUD-TASK-0001").replace("audit_id: AUD-TASK-0001", "audit_id: AUD-X-1")})
+            (r / "big.md").write_bytes(b"x" * (check_project.MAX_BYTES + 1))
+            git(r, "add", "-A")
+            e = check_project.check(r)
+            self.assertTrue(any("big.md" in x and "larger" in x for x in e), e)
+            self.assertTrue(any("does not match" in x for x in e), e)
+
+    def test_data_safety_scans_history_in_range(self):
+        """S2-05: a file added in one commit and removed in a later one is still caught."""
+        with TempRepo() as r:
+            self.repo(r, "| T-001 | d | P0 | — | a | Ready | c | — |\n")
+            git(r, "init", "-q")
+            git(r, "add", "-A")
+            git(r, "commit", "-q", "-m", "base")
+            base = git(r, "rev-parse", "HEAD")
+            write(r, "slides/week3.pptx", "x")
+            write(r, "scan.webp", "x")
+            git(r, "add", "-A")
+            git(r, "commit", "-q", "-m", "oops")
+            git(r, "rm", "-q", "slides/week3.pptx")
+            git(r, "commit", "-q", "-m", "remove")
+            self.assertTrue(any("scan.webp" in x for x in check_project.check(r)))  # wider list
+            self.assertFalse(any("week3" in x for x in check_project.check(r)))  # HEAD-only misses it
+            e = check_project.check(r, since=base)
+            self.assertTrue(any("history file 'slides/week3.pptx'" in x for x in e), e)
 
 
 if __name__ == "__main__":
