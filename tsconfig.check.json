@@ -1,5 +1,21 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": { "composite": false, "declaration": false, "noEmit": true, "types": ["node"] },
-  "include": ["packages/*/src", "packages/*/test", "vitest.config.ts"]
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "noEmit": true,
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "@learning-os/*": [
+        "./packages/*/src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "packages/*/src",
+    "packages/*/test",
+    "vitest.config.ts"
+  ]
 }
