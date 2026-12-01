@@ -22,6 +22,7 @@ interface Acc {
   maxIndependentLevel: number;
   /** Highest level among independent successes whose decayed weight ≥ solidLevelMinWeight. */
   currentIndependentLevel: number;
+  /** Distinct UTC days of independent successes whose decayed weight ≥ solidLevelMinWeight. */
   independentDays: Set<string>;
   evidence: EvidenceItem[];
 }
@@ -92,9 +93,10 @@ export function estimateSkills(
           a.independentSuccesses += 1;
           a.maxIndependentLevel = Math.max(a.maxIndependentLevel, e.level);
           if (w >= config.solidLevelMinWeight) {
+            // Only current successes count towards the level and spacing conditions (AUD-TASK-0018 N-01).
             a.currentIndependentLevel = Math.max(a.currentIndependentLevel, e.level);
+            a.independentDays.add(new Date(attemptMs).toISOString().slice(0, 10));
           }
-          a.independentDays.add(new Date(attemptMs).toISOString().slice(0, 10));
           break;
         case "failed":
           a.beta += w;

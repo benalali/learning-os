@@ -164,10 +164,46 @@ describe("states (spec §5)", () => {
   it("needs successes on distinct days (no massed practice)", () => {
     expect(one(alone([3, 3, 3, 3], { t1: DAY1 }), NODECAY).state).toBe("practising");
   });
-  it("needs a current independent success at level ≥ solidMinLevel; assisted levels never count", () => {
-    const r = one([...alone([1, 2, 2, 2]), ev({ outcome: "hint", level: 5 }), ev({ outcome: "solution", level: 5 })], NODECAY);
+  // Six level-2 successes on two days: every solid condition except the level one holds (AUD-TASK-0017 Q9-01/02).
+  const level2 = (): AttemptEvent[] => alone([2, 2, 2, 2, 2, 2]);
+  it("pins solidMinLevel: level-2 work is practising, one level-3 success makes it solid", () => {
+    const r = one(level2(), NODECAY);
+    expect(r.mean).toBeGreaterThanOrEqual(0.7);
+    expect(r.lo).toBeGreaterThanOrEqual(0.5);
+    expect(r.counts.independentDays).toBe(2);
+    expect(r.state).toBe("practising");
+    expect(one(level2(), { ...NODECAY, solidMinLevel: 2 }).state).toBe("solid");
+    expect(one([...level2(), ev({ level: 3, t1: DAY2 })], NODECAY).state).toBe("solid");
+  });
+  it.each(["hint", "solution"] as const)("a level-5 %s never raises the qualifying level (PR-20)", (outcome) => {
+    const r = one([...level2(), ev({ outcome, level: 5, t1: DAY2 })], NODECAY);
+    expect(r.mean).toBeGreaterThanOrEqual(0.7);
+    expect(r.lo).toBeGreaterThanOrEqual(0.5);
     expect(r.counts.maxIndependentLevel).toBe(2);
     expect(r.state).toBe("practising");
+  });
+  it("pins solidLevelMinWeight on its boundary", () => {
+    // Age 0: the level-3 success weighs exactly its source weight (self 0.6).
+    const evs = [...level2(), ev({ level: 3, source: "self", t1: NOW })];
+    expect(one(evs, { ...NODECAY, solidLevelMinWeight: 0.6 }).state).toBe("solid");
+    expect(one(evs, { ...NODECAY, solidLevelMinWeight: 0.61 }).state).toBe("practising");
+    const atNow = alone([3, 3, 3], { t1: NOW });
+    expect(one(atNow, { ...NODECAY, solidLevelMinWeight: 1, solidMinDistinctDays: 1, solidMinLower: 0.4 }).state).toBe("solid");
+  });
+  it("an old, decayed success does not count as a second day (AUD-TASK-0018 N-01)", () => {
+    const today = alone([3, 3, 3, 3], { t1: DAY2 });
+    const stale = one([...today, ev({ level: 1, t1: "2024-12-01T12:00:00Z" })]);
+    expect(stale.counts.independentDays).toBe(1);
+    expect(stale.state).toBe("practising");
+    // 41 days ago, notebook weight 0.258 ≥ 0.25: still a current day.
+    const recent = one([...today, ev({ level: 1, t1: "2026-10-21T12:00:00Z" })]);
+    expect(recent.counts.independentDays).toBe(2);
+    expect(recent.state).toBe("solid");
+  });
+  it("counts the original attempt day for a re-marked success", () => {
+    const a = ev({ id: "ra", outcome: "failed", t1: DAY1 });
+    const b = ev({ id: "rb", outcome: "alone", t1: DAY2, supersedes: "ra" });
+    expect(one([a, b, ev({ t1: DAY1 })], NODECAY).counts.independentDays).toBe(1);
   });
   it("a stale level-5 success does not qualify (AUD-TASK-0015 M-02)", () => {
     const r = one([...alone([1, 1, 1, 1, 1, 1]), ev({ level: 5, t1: "2025-12-01T12:00:00Z" })]);
@@ -191,6 +227,22 @@ describe("states (spec §5)", () => {
     const r = one([ev({ t1: "2025-12-01T12:00:00Z" }), ...Array.from({ length: 10 }, () => ev({ outcome: "failed" }))]);
     expect(r.counts.independentSuccesses).toBe(1);
     expect(r.state).toBe("struggling");
+  });
+  it("pins strugglingMaxHi on its boundary", () => {
+    const evs = [ev(), ...Array.from({ length: 10 }, () => ev({ outcome: "failed" }))];
+    const { hi } = one(evs, NODECAY);
+    expect(one(evs, { ...NODECAY, strugglingMaxHi: hi + 1e-6 }).state).toBe("struggling");
+    expect(one(evs, { ...NODECAY, strugglingMaxHi: hi - 1e-6 }).state).toBe("practising");
+  });
+  it("a hint adds assistedCredit to α and the rest to β", () => {
+    expect(one([ev({ outcome: "hint" })], NODECAY).mean).toBeCloseTo(1.3 / 3, 12);
+    expect(one([ev({ outcome: "hint" })], { ...NODECAY, assistedCredit: 0.5 }).mean).toBeCloseTo(1.5 / 3, 12);
+  });
+  it("orders events with the same instant by id, whatever the input order", () => {
+    const x = ev({ id: "x2", outcome: "failed" });
+    const y = ev({ id: "x1" });
+    expect(one([x, y]).evidence.map((e) => e.eventId)).toEqual(["x1", "x2"]);
+    expect(one([y, x]).evidence.map((e) => e.eventId)).toEqual(["x1", "x2"]);
   });
   it("a single failure is struggling; a single solution view is assisted-only", () => {
     expect(one([ev({ outcome: "failed" })]).state).toBe("struggling");

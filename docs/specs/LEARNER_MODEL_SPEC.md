@@ -60,7 +60,7 @@ Rationale notes (v1 simplifications, to be evaluated in T-204):
 
 ## 4. Counters per skill (not decayed)
 
-`independentSuccesses`, `assistedSuccesses` (hint outcomes), `solutionViews`, `failures`, `maxIndependentLevel` (highest level of an `alone` event; 0 if none) and `independentDays` (distinct UTC days with an `alone` event). Raw counters are for display; the `solid` rule also uses decayed quantities (below).
+`independentSuccesses`, `assistedSuccesses` (hint outcomes), `solutionViews`, `failures`, `maxIndependentLevel` (highest level of an `alone` event; 0 if none) and `independentDays` (distinct UTC calendar days, of the original attempt time, with an `alone` event whose decayed weight is ≥ `solidLevelMinWeight`; old successes do not count as a second day). Raw counters are for display; the `solid` rule also uses decayed quantities (below).
 
 ## 5. States (explicit rules, first match wins)
 
@@ -73,7 +73,13 @@ Rationale notes (v1 simplifications, to be evaluated in T-204):
 | `assisted-only` | `assistedSuccesses + solutionViews ≥ 1` and no independent success |
 | `struggling` | only failures |
 
-`solid` never depends on assisted evidence (PR-20: "≥3 independent successes incl. one at level ≥3"; the PR-20 numbers are minimums, the extra conditions come from AUD-TASK-0015 M-01..M-03). A skill with ten hint-assisted successes is `assisted-only`, not `solid`. Massed practice in one sitting, a stale high-level success, or an interval that still allows a low success rate cannot produce `solid`.
+`solid` never depends on assisted evidence (PR-20: "≥3 independent successes incl. one at level ≥3"; the PR-20 numbers are minimums, the extra conditions come from AUD-TASK-0015 M-01..M-03). A skill with ten hint-assisted successes is `assisted-only`, not `solid`. A stale high-level success, massed practice in one sitting within one UTC day, or an interval that still allows a low success rate cannot produce `solid`.
+
+**Known v1 limitations (AUD-TASK-0018; evaluated in T-204 before states are shown):**
+- *Spacing uses UTC calendar days.* A single sitting that crosses 00:00 UTC (02:00 Israel winter time, 03:00 summer time) counts as two days (N-01). The model has no learner time zone yet; T-204 evaluates a minimum gap between qualifying successes or the learner's local day.
+- *Level pooling.* The posterior pools all levels, and the level condition needs only one current success at level ≥ `solidMinLevel`. Many easy successes plus one level-3 success can reach `solid` while most level-3 attempts fail (N-02). T-204 evaluates a level-aware condition (for example a separate posterior over level ≥ `solidMinLevel` attempts).
+- *`struggling` can hide a recent turn-around*, because the posterior pools the last weeks (N-03). T-204 evaluates a recency signal; T-205 shows the recent run next to the state.
+- *Time-driven changes.* A `solid` skill can drop to `practising` with no new attempt, when its level-3 evidence ages below `solidLevelMinWeight` (about 42 days for notebook, 26 for self). T-205 must attribute such changes to ageing, not to an attempt (N-06, PR-21).
 
 An `unseen` skill reports the prior (mean 0.5, interval [0.05, 0.95]); a UI must show "no evidence yet", never "50%". Attributing a **change** of state to specific attempts (PR-21) is the planner/UI's job (T-205), using the evidence list.
 
@@ -97,7 +103,7 @@ interface LearnerModelConfig {
 }
 ```
 
-Initial values (`lm-1.1.0`, uncalibrated, to be checked by the eval harness T-204 before any change, PR-22): prior (1, 1); weights notebook 1.0, timed 0.9, guided 0.75, self 0.6; assistedCredit 0.3; halfLifeDays 21; credibleMass 0.9; solid thresholds 3 independent / level 3 / mean 0.7 / lower bound 0.5 / 2 days / level weight 0.25; strugglingMaxHi 0.4. (`lm-1.0.0` was the first draft, never used by a learner.)
+Initial values (`lm-1.2.0`, uncalibrated, to be checked by the eval harness T-204 before any change, PR-22): prior (1, 1); weights notebook 1.0, timed 0.9, guided 0.75, self 0.6; assistedCredit 0.3; halfLifeDays 21; credibleMass 0.9; solid thresholds 3 independent / level 3 / mean 0.7 / lower bound 0.5 / 2 days / level weight 0.25; strugglingMaxHi 0.4. (`lm-1.0.0` was the first draft and `lm-1.1.0` had the same numbers with a distinct-day rule that also counted decayed successes; neither was used by a learner.)
 
 **States are not shown to a learner until T-204 has evaluated these thresholds** (AUD-TASK-0015 condition).
 
@@ -120,7 +126,7 @@ interface SkillEstimate {
 
 Each rule above has at least one test; additionally:
 
-1. Ten `hint` successes never make a skill `solid`; each `solid` condition is pinned on its boundary (count, days, current level, mean, lower bound); assisted events never raise the qualifying level.
+1. Ten `hint` successes never make a skill `solid`; each `solid` condition is pinned on its boundary (count, days, current level, level weight, mean, lower bound), and so is `strugglingMaxHi`; a level-5 `hint` or `solution` never raises the qualifying level, tested on evidence where only the level condition fails; a decayed success does not count as a second day.
 2. A re-mark (`supersedes`) replaces, never double-counts, and keeps the original attempt time.
 3. Older evidence weighs less (monotone in Δ); weight halves at `halfLifeDays`.
 4. Source ordering: same outcome from `notebook` moves the mean at least as much as from `self`.

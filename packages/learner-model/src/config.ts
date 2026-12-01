@@ -1,9 +1,12 @@
 import { InvariantError } from "@learning-os/shared";
 import { SOURCES, type LearnerModelConfig } from "./types.js";
 
-/** lm-1.1.0: initial, uncalibrated values (spec §6). Change only after an eval-harness run (PR-22). */
+/**
+ * lm-1.2.0: initial, uncalibrated values (spec §6); same numbers as lm-1.1.0, new version because the
+ * distinct-day rule changed (only current successes count). Change only after an eval-harness run (PR-22).
+ */
 export const DEFAULT_CONFIG: LearnerModelConfig = Object.freeze({
-  version: "lm-1.1.0",
+  version: "lm-1.2.0",
   prior: Object.freeze({ alpha: 1, beta: 1 }),
   sourceWeight: Object.freeze({ notebook: 1.0, timed: 0.9, guided: 0.75, self: 0.6 }),
   assistedCredit: 0.3,
