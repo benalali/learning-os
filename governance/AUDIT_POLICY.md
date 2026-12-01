@@ -33,7 +33,7 @@ tests_executed: ["python3 -m unittest -v → 12 passed"]
 verdict: PASS | CONDITIONAL PASS | FAIL | INCOMPLETE
 ```
 
-Reports are saved exactly as returned. The orchestrator records, in the PR description and in the next Gate B record, `agent_type` actually spawned, `tools_available` (or "inherited – not restricted"), the before/after snapshot result, and the report's SHA-256. From 2026-12-02 these become mandatory front-matter fields written by the reviewer.
+Reports are saved exactly as returned; the only permitted difference is one trailing newline added by the save tool (AUD-DAY-0001 D-07). The orchestrator records, in the PR description and in the next Gate B record, `agent_type` actually spawned, `tools_available` (or "inherited – not restricted"), the before/after snapshot result, and the report's SHA-256. From 2026-12-02 these become mandatory front-matter fields written by the reviewer.
 
 Body: findings table — `ID | Severity | Finding | Evidence (file:line, command output) | Recommended action | Blocking?` — then a verdict rationale.
 

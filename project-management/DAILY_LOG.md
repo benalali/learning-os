@@ -46,3 +46,11 @@ Next: independent re-verification by new reviewers, then Gate B.
 - AUD-TASK-0004 (code-quality) FAIL: Q2-01 High — CI checked GitHub's test merge with a first-parent walk and missed commits inside the PR. Fixed in 0074d04 (all parents, PR head), reproduced and caught in the demo.
 - Both auditors changed nothing: HEAD, remote refs and tracked files identical before and after (only harness worktrees appeared, now git-ignored).
 - 52 tests pass; checks OK; 11 sealed records. DE-0007 corrects DE-0006 to "proposed".
+
+### Gate B handoff (AUD-DAY-0001, FAIL)
+
+- Last commit before Gate B: `c693c10aaa74fedfd04591149152b99ab5094b5f`; CI green. `main` untouched at c81d5eb.
+- Gate B verified: Q-14 binding for AUD-TASK-0003/0004 (byte-identical / one trailing newline), action pins, the Q2-01 fix. New: F-0035 (force-push followed by a normal push), F-0036, F-0037.
+- Orchestrator notes per audit (AUDIT_POLICY §2): AUD-TASK-0001/0002 — generic agents, tools inherited, snapshot not recorded (procedure did not exist yet). AUD-TASK-0003/0004 and AUD-DAY-0001 — generic agents with `isolation: worktree`, tools inherited; HEAD, remote refs and tracked files unchanged before/after; only harness worktree folders appeared.
+- Access to the founder's data (D-10): the iCloud folder "סיכומי שיעורים" was read through the device folder-access approval the founder granted in this project on 2026-12-01; the live artifact is the founder's own published artifact. Founder to confirm the scope (F-0037).
+- Blocking: F-0022 (Gate A must run as named agent types from a session that loads `.claude/agents/`), F-0001, F-0002. Nothing merged.

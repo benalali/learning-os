@@ -15,7 +15,7 @@
 
 ## Injected-violation demonstration (T-006, findings Q-12, Q2-11a)
 
-Run on a throw-away clone of `setup/foundation` at 0074d04 (script kept outside the repo). Case 2 reproduces AUD-TASK-0004 Q2-01: the PR is tested as a merge commit on the base, as GitHub does. 2a is the documented blind spot of the in-tree chain; 2b is the CI control that catches it.
+Run on a throw-away clone of `setup/foundation` at 0074d04 (`python3 scripts/demo/inject_violations.py <throw-away dir>` reproduces it). Case 2 reproduces AUD-TASK-0004 Q2-01: the PR is tested as a merge commit on the base, as GitHub does. 2a is the documented blind spot of the in-tree chain; 2b is the CI control that catches it.
 
 ```
 (clone of setup/foundation @ 0074d04)
@@ -51,6 +51,7 @@ PROJECT CHECK: FAIL
 | A (PR #1) | AUD-TASK-0002 | code-quality-auditor | FAIL (Q-01, Q-04, Q-05 High) |
 | A re-verification (6e5d38e) | AUD-TASK-0003 | security-privacy-auditor (new instance) | FAIL (S2-01 High) |
 | A re-verification (6e5d38e) | AUD-TASK-0004 | code-quality-auditor (new instance) | FAIL (Q2-01 High) |
-| A, third round (0074d04+) | pending | must run as named agent types (F-0022) | — |
+| B (c693c10) | AUD-DAY-0001 | chief-auditor (generic agent) | FAIL (D-01 High: no approving Gate A; F-0022) |
+| A, third round | pending | must run as named agent types (F-0022) | — |
 
-Open findings: `governance/AUDIT_FINDINGS.md` (F-0001…F-0034).
+Open findings: `governance/AUDIT_FINDINGS.md` (F-0001…F-0037).
