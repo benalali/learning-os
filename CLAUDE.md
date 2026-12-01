@@ -9,7 +9,7 @@ A Hebrew-first, AI-powered **Personal Learning OS**: it keeps an honest, explain
 - Vision, strategy, phases: `project-management/MASTER_PLAN.md`
 - Requirements (IDs `PR-xx`, `NF-xx`): `project-management/PRODUCT_REQUIREMENTS.md`
 - Architecture and ADRs: `project-management/TECHNICAL_ARCHITECTURE.md`, `project-management/DECISIONS.md`
-- Current product: a published Claude artifact ("צעד אחר צעד"); its source is not yet in this repo (task T-008).
+- Current product: a published Claude artifact ("צעד אחר צעד"), kept as is for exam practice. The new app is built from scratch in `packages/` (ADR-011).
 
 ## 2. Start every session with `/session-start`
 
@@ -46,6 +46,7 @@ python3 -m unittest discover -s tests -v      # governance tooling tests
 python3 scripts/check_project.py --since main # planning/task-board/audit-record/data-safety checks
 python3 scripts/audit/audit_chain.py verify --strict   # tamper-evident audit trail
 python3 scripts/audit/check_append_only.py main        # nothing sealed was edited or removed vs main
+pnpm typecheck && pnpm lint && pnpm test               # TypeScript packages: strict types, lint, ≥90% coverage
 ```
 CI (`.github/workflows/ci.yml`) runs these plus a secret scan on every push and PR.
 

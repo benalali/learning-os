@@ -15,5 +15,6 @@
 | DE-0009 | 2026-12-01 | Founder accepts ADR-010 residual risk; enable branch protection | Security | Founder message 2026-12-01 | DE-0006, DE-0007 | main branch, F-0022, F-0035 | Founder | `.claude/audits/decision-log/DE-0009.md` |
 | DE-0010 | 2026-12-01 | iCloud read-only confirmed; scheduled run only after audit; visibility unchanged | Process | Founder message 2026-12-01 | DE-0002 | F-0037, scheduled runs | Founder | `.claude/audits/decision-log/DE-0010.md` |
 | DE-0011 | 2026-12-01 | Correction: T-004 rewording not accepted by founder (F-0033 reopened); ADR-002 contested; item 3 recorded | Process | AUD-TASK-0007 S4-01, AUD-TASK-0008 Q4-01 | DE-0008, DE-0009 | TASK_BOARD T-004, DECISIONS ADR-002, F-0022, F-0033 | Pending founder (F-0033) | `.claude/audits/decision-log/DE-0011.md` |
+| DE-0012 | 2026-12-01 | ADR-011 new build from scratch, artifact kept as is; reworded T-004 criterion accepted | Architecture | Founder message 2026-12-01 14:03 (delegated) | DE-0008, DE-0009, DE-0011 | DECISIONS ADR-001/002/010/011, TASK_BOARD, F-0033, F-0056 | Founder (delegated) | `.claude/audits/decision-log/DE-0012.md` |
 
 To trace a decision: find its event → open the record (rationale, alternatives) → follow "Affects" to files → `git log --follow <file>` for the commits → audit IDs in those PRs.
