@@ -64,3 +64,12 @@ Next: independent re-verification by new reviewers, then Gate B.
 - Orchestrator snapshot (`--ignored`, HEAD, ls-remote) before/after: unchanged apart from harness worktree folders.
 - Fixed in 5a07ff0: gh deny rules, hook gaps, merge/large-blob history scan, self-approval regression (F-0041), sealed-only and per-role Completed rule, demo rewritten and added to CI, 60 tests.
 - Remaining blockers are founder decisions: F-0022 connector residual risk (DE-0007), F-0033 T-004 wording, F-0001 visibility, F-0002 source export.
+
+## 2026-12-01 — session 2 (morning)
+
+- Founder answered the six open questions at 08:55; recorded as DE-0008..DE-0010.
+- Gate A round 4 by named auditor types in isolated worktrees: AUD-TASK-0007 (security-privacy) CONDITIONAL PASS, AUD-TASK-0008 (code-quality) CONDITIONAL PASS at 2358667. Before/after snapshots (`--ignored`, HEAD, ls-remote) identical.
+- Both found that 2358667 overstated the founder's answer on T-004's wording; corrected by DE-0011 (F-0033 reopened, ADR-002 contested).
+- Fixes for F-0046..F-0051: wider gh deny list, large-blob history scan, hook covers the whole `.claude` tree, demo asserts reasons, 2 new tests (62 total).
+- Branch protection: the API write was refused by the session's GitHub proxy; the founder will enable it in GitHub settings.
+- Notes folder checked for the app's source: only built HTML files.

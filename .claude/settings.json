@@ -48,7 +48,18 @@
       "Bash(gh api * -X *)",
       "Bash(gh api -X *)",
       "Bash(gh api * --method *)",
-      "Bash(gh api --method *)"
+      "Bash(gh api --method *)",
+      "Bash(gh api *--method=*)",
+      "Bash(gh api *-X*)",
+      "Bash(gh api *graphql*)",
+      "Bash(gh * pr merge*)",
+      "Bash(env gh *)",
+      "Bash(command gh *)",
+      "Bash(gh pr review*)",
+      "Bash(gh workflow*)",
+      "Bash(gh secret*)",
+      "Bash(gh repo rename*)",
+      "Bash(gh repo archive*)"
     ]
   }
 }

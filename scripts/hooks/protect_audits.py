@@ -29,7 +29,8 @@ import audit_chain  # noqa: E402
 
 WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 AUDIT_MENTION = re.compile(r"\.claude/audits|chain\.jsonl|audits/(task|daily|phase|security|release)-reviews|decision-log"
-                           r"|\.claude\b[^\n]*\s-(delete|exec)", re.I)
+                           r"|\.claude\b[^\n]*\s-(delete|exec)|-path\s+\S*audits"
+                           r"|(^|[\s;&|(`'\"=])\.claude/?(?=[\s;&|)`'\"]|$)", re.I)
 BASH_WRITE = re.compile(
     r"(^|[\s;&|(`])(rm|mv|cp|dd|truncate|tee|shred|unlink|install|ln)\s"
     r"|sed\s+(-[a-zA-Z]*i|--in-place)"
@@ -39,7 +40,7 @@ BASH_WRITE = re.compile(
     r"|open\([^)]*['\"][wa]"
     r"|write_text|write_bytes|unlink\(|os\.remove|os\.truncate|shutil\."
     r"|\s-delete\b|\s-exec(dir)?\s"
-    r"|(^|[\s;&|(`])(rsync|tar|patch|chmod|chown|ex|ed|xargs)\s|\s-i\s*inplace\b"
+    r"|(^|[\s;&|(`])(rsync|tar|patch|chmod|chown|ex|ed|xargs|sponge|vim?)\s|\s-i\s*inplace\b"
 )
 SANCTIONED = re.compile(r"^\s*python3?\s+(\./)?scripts/audit/audit_chain\.py\s+(append|verify|status)\b[^;&|<>`$()\n\r]*$")
 

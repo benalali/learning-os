@@ -431,6 +431,17 @@ class HookHardeningTests(unittest.TestCase):
         for c in ok:
             self.assertEqual(protect_audits.decide({"tool_name": "Bash", "tool_input": {"command": c}})[0], 0, c)
 
+    def test_bash_round4_probes(self):
+        """S4-05 / Q4-08: whole-.claude deletes and moves, -path filters, vim and sponge."""
+        bad = ["rm -rf .claude", "mv .claude /tmp/x", "git rm -r .claude", "git checkout main -- .claude",
+               "cd .claude && rm -rf audits", "find . -path '*audits*' -delete",
+               "vim -es .claude/audits/chain.jsonl", "echo x | sponge .claude/audits/chain.jsonl"]
+        ok = ["ls .claude", "rm -rf .claude/worktrees/agent-x", "rm -rf node_modules"]
+        for c in bad:
+            self.assertEqual(protect_audits.decide({"tool_name": "Bash", "tool_input": {"command": c}})[0], 2, c)
+        for c in ok:
+            self.assertEqual(protect_audits.decide({"tool_name": "Bash", "tool_input": {"command": c}})[0], 0, c)
+
     def test_malformed_payload_shapes_block(self):
         """Q2-08a: unexpected shapes fail closed instead of crashing (exit 1 = non-blocking)."""
         for p in ([], {"tool_name": "Edit", "tool_input": "x"}, {"tool_name": "Bash", "tool_input": ["rm"]}):
@@ -536,6 +547,9 @@ class ProjectCheckHardeningTests(unittest.TestCase):
             r = self.rec("AUD-TASK-0001", reviewer=rev).replace("implementer: backend-engineer", f"implementer: {imp}")
             e = self.errs(row, {"AUD-TASK-0001": r})
             self.assertTrue(any("self-approval" in x for x in e), (rev, imp, e))
+        r = self.rec("AUD-TASK-0001", reviewer="as the")
+        e = self.errs(row, {"AUD-TASK-0001": r})
+        self.assertTrue(any("not identifiable" in x for x in e), e)  # Q4-03
 
     def test_only_sealed_lowercase_records_count(self):
         """Q3-03: unsealed or oddly named PASS records cannot complete a task."""
@@ -638,6 +652,21 @@ class ProjectCheckHardeningTests(unittest.TestCase):
             e = check_project.check(r, since=base)
             self.assertTrue(any("history file 'lecture.pdf'" in x for x in e), e)
             self.assertTrue(any("scan.bin" in x and "larger" in x for x in e), e)
+
+    def test_large_blob_then_shrunk_at_same_path(self):
+        """Q4-02 / S4-04: a large blob stays in history even if the path now holds a small file."""
+        with TempRepo() as r:
+            self.repo(r, "| T-001 | d | P0 | — | a | Ready | c | — |\n")
+            git(r, "add", "-A")
+            git(r, "commit", "-q", "-m", "base")
+            base = git(r, "rev-parse", "HEAD")
+            (r / "notes.md").write_bytes(b"x" * (check_project.MAX_BYTES + 1))
+            git(r, "add", "-A")
+            git(r, "commit", "-q", "-m", "big")
+            write(r, "notes.md", "small")
+            git(r, "commit", "-q", "-am", "shrink")
+            e = check_project.check(r, since=base)
+            self.assertTrue(any("notes.md" in x and "larger" in x for x in e), e)
 
     def test_data_safety_scans_history_in_range(self):
         """S2-05: a file added in one commit and removed in a later one is still caught."""

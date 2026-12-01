@@ -8,7 +8,7 @@
 |---|---|---|
 | Unit tests (`python3 -m unittest discover -s tests`) | 60 pass | local run; CI on PR #1 |
 | Project check (`scripts/check_project.py --since main`) | OK | local run; CI |
-| Audit chain (`audit_chain.py verify --strict`) | OK, 14 sealed records | local run; CI |
+| Audit chain (`audit_chain.py verify --strict`) | OK, 20 sealed records | local run; CI |
 | Append-only vs `main` (`check_append_only.py`) | OK | local run; CI |
 | Secret scan (gitleaks) | Pass on last CI run | CI on PR #1 |
 | Product code tests | N/A | No product code in repo yet (T-008 blocked) |

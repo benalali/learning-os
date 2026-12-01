@@ -5,7 +5,7 @@
 | ADR | Title | Status | Date |
 |---|---|---|---|
 | ADR-001 | Two tracks with a shared deterministic core | Accepted (founder, DE-0008) | 2026-12-01 |
-| ADR-002 | Keep the existing artifact through exam season; no rewrite | Accepted (DE-0008); under review – founder considering a rebuild | 2026-12-01 |
+| ADR-002 | Keep the existing artifact through exam season; no rewrite | Contested – founder deciding keep vs rebuild (DE-0011) | 2026-12-01 |
 | ADR-003 | Modular monolith; TypeScript core; Postgres for relational + vector + graph | Accepted (founder, DE-0008) | 2026-12-01 |
 | ADR-004 | No dedicated graph database | Accepted (founder, DE-0008) | 2026-12-01 |
 | ADR-005 | Product "agents" are role-scoped functions, not autonomous runtimes | Accepted (founder, DE-0008) | 2026-12-01 |
@@ -13,7 +13,7 @@
 | ADR-007 | Personal data and course material stay out of git while the repo is public | Accepted (safety default) | 2026-12-01 |
 | ADR-008 | Hebrew-only learner UI | Accepted (founder instruction) | 2026-12-01 |
 | ADR-009 | TASK_BOARD.md is the authoritative task status; GitHub issues mirror it | Accepted | 2026-12-01 |
-| ADR-010 | Auditors spawned as named agent type, isolated by worktree + change detection | Accepted with residual risk (founder, DE-0009) | 2026-12-01 |
+| ADR-010 | Auditors spawned as named agent type, isolated by worktree + change detection | Accepted; residual risks accepted by founder (DE-0009); T-004 wording pending (DE-0011) | 2026-12-01 |
 
 ---
 

@@ -201,9 +201,14 @@ def large_blobs_in_range(root: Path, base: str) -> list[str]:
         return []
     batch = subprocess.run(["git", "cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"],
                            cwd=root, input="\n".join(names).encode(), capture_output=True, check=False)
+    if batch.returncode != 0:
+        raise GitError(f"git cat-file --batch-check failed: {batch.stderr.decode().strip()}")
     out = []
     for line in batch.stdout.decode().splitlines():
-        sha, typ, size = line.split()
+        parts = line.split()
+        if len(parts) != 3:
+            raise GitError(f"git cat-file: unexpected output {line!r}")
+        sha, typ, size = parts
         if typ == "blob" and int(size) > MAX_BYTES and not names[sha].startswith(ALLOWED_ASSET_PREFIXES):
             out.append(names[sha])
     return sorted(set(out))
@@ -296,7 +301,7 @@ def check(root: Path, since: str | None = None) -> list[str]:
         try:
             errs += data_safety([p for p in range_added_files(root, since) if p not in current], root, "history")
             errs += [f"data-safety: history file '{p}' is larger than {MAX_BYTES} bytes"
-                     for p in large_blobs_in_range(root, since) if p not in current]
+                     for p in large_blobs_in_range(root, since)]
         except GitError as e:
             errs.append(f"data-safety: cannot scan history ({e})")
     return errs

@@ -27,11 +27,13 @@ def git(d: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=d, check=True, capture_output=True, text=True, env=ENV).stdout.strip()
 
 
-def case(d: Path, label: str, expected: int, *cmd: str) -> bool:
+def case(d: Path, label: str, expected: int, needle: str, *cmd: str) -> bool:
+    """Pass only if the exit code matches AND the output names the expected reason (needle)."""
     r = subprocess.run(list(cmd), cwd=d, capture_output=True, text=True)
-    ok = r.returncode == expected
-    print(f"### {label}: exit {r.returncode} (expected {expected}) {'OK' if ok else 'UNEXPECTED'}")
-    print((r.stdout + r.stderr).strip() + "\n")
+    out = (r.stdout + r.stderr).strip()
+    ok = r.returncode == expected and needle in out
+    print(f"### {label}: exit {r.returncode} (expected {expected}, reason {needle!r}) {'OK' if ok else 'UNEXPECTED'}")
+    print(out + "\n")
     return ok
 
 
@@ -48,7 +50,7 @@ def run(d: Path) -> bool:
     rec = audits / "task-reviews" / "AUD-TASK-0001.md"
     orig = rec.read_text()
     rec.write_text(orig.replace("verdict: FAIL", "verdict: PASS", 1))
-    results.append(case(d, "1 edit sealed verdict FAIL->PASS", 1, sys.executable, "scripts/audit/audit_chain.py", "verify", "--strict"))
+    results.append(case(d, "1 edit sealed verdict FAIL->PASS", 1, "AUD-TASK-0001", sys.executable, "scripts/audit/audit_chain.py", "verify", "--strict"))
     rec.write_text(orig)
 
     # 2. On a PR branch, drop the newest record and its chain line; test it as GitHub does (merge commit).
@@ -60,18 +62,28 @@ def run(d: Path) -> bool:
     git(d, "checkout", "-q", "--detach", head)
     git(d, "merge", "-q", "--no-ff", "-m", "test merge", "pr")
     results.append(case(d, "2a in-tree verify on the merge commit (documented blind spot)", 0,
-                        sys.executable, "scripts/audit/audit_chain.py", "verify", "--strict"))
-    results.append(case(d, "2b git-anchored check, merge commit vs base", 1, sys.executable, "scripts/audit/check_append_only.py", head))
+                        "AUDIT CHAIN: OK", sys.executable, "scripts/audit/audit_chain.py", "verify", "--strict"))
+    results.append(case(d, "2b git-anchored check, merge commit vs base", 1, "AUDIT APPEND-ONLY CHECK: FAIL", sys.executable, "scripts/audit/check_append_only.py", head))
     git(d, "checkout", "-q", head)
 
-    # 3. Mark a task Completed while its audits failed.
+    # 3. Seal a newer FAIL for T-004, cite it, and mark T-004 Completed: only the verdict rule may fire.
+    fail = audits / "task-reviews" / "AUD-TASK-9999.md"
+    fail.write_text("---\naudit_id: AUD-TASK-9999\ndate: 2026-12-01\ngate: A\nscope: demo\n"
+                    "reviewer: code-quality-auditor\nimplementer: demo-implementer\ncommit: " + head + "\n"
+                    "branch: demo\npr: 0\nrequirements: [T-004]\nfiles_examined: [demo]\n"
+                    "tests_executed: [demo]\nverdict: FAIL\n---\n\nDemo record.\n")
+    subprocess.run([sys.executable, "scripts/audit/audit_chain.py", "append", str(fail.relative_to(d))],
+                   cwd=d, check=True, capture_output=True)
     board = d / "project-management" / "TASK_BOARD.md"
     text = board.read_text()
     row = next(ln for ln in text.splitlines() if ln.startswith("| T-004 |"))
     cells = row.split(" | ")
     cells[5] = "Completed"
+    cells[-1] = "AUD-TASK-9999 |"
     board.write_text(text.replace(row, " | ".join(cells), 1))
-    results.append(case(d, "3 T-004 marked Completed while its audits are FAIL", 1, sys.executable, "scripts/check_project.py"))
+    results.append(case(d, "3 T-004 marked Completed while its newest audit is FAIL", 1,
+                        "newest audit AUD-TASK-9999 by code-quality-auditor for it has verdict FAIL",
+                        sys.executable, "scripts/check_project.py"))
     board.write_text(text)
 
     # 4. Course material added, then removed (still in public history).
@@ -80,7 +92,7 @@ def run(d: Path) -> bool:
     git(d, "commit", "-qm", "add pdf")
     git(d, "rm", "-q", "lecture.pdf")
     git(d, "commit", "-qm", "remove pdf")
-    results.append(case(d, "4 PDF added then removed, range scan", 1, sys.executable, "scripts/check_project.py", "--since", head))
+    results.append(case(d, "4 PDF added then removed, range scan", 1, "lecture.pdf", sys.executable, "scripts/check_project.py", "--since", head))
     return all(results)
 
 
