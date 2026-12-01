@@ -58,9 +58,9 @@ Rationale notes (v1 simplifications, to be evaluated in T-204):
 - **Multi-skill exercises** give full weight to every listed skill. T-204 compares this with splitting the weight.
 - Evidence is listed in chronological order of the original attempt, then by id.
 
-## 4. Counters per skill (not decayed)
+## 4. Counters per skill
 
-`independentSuccesses`, `assistedSuccesses` (hint outcomes), `solutionViews`, `failures`, `maxIndependentLevel` (highest level of an `alone` event; 0 if none) and `independentDays` (distinct UTC calendar days, of the original attempt time, with an `alone` event whose decayed weight is ≥ `solidLevelMinWeight`; old successes do not count as a second day). Raw counters are for display; the `solid` rule also uses decayed quantities (below).
+`independentSuccesses`, `assistedSuccesses` (hint outcomes), `solutionViews`, `failures`, `maxIndependentLevel` (highest level of an `alone` event; 0 if none) and `independentDays` (distinct UTC calendar days, of the original attempt time, with an `alone` event whose decayed weight is ≥ `solidLevelMinWeight`; old successes do not count as a second day). All counters except `independentDays` are raw lifetime counts. `independentDays` depends on decay and on `now`, so it can fall from one day to the next and must not be shown as a lifetime count. The `solid` rule also uses decayed quantities (below).
 
 ## 5. States (explicit rules, first match wins)
 
@@ -79,7 +79,9 @@ Rationale notes (v1 simplifications, to be evaluated in T-204):
 - *Spacing uses UTC calendar days.* A single sitting that crosses 00:00 UTC (02:00 Israel winter time, 03:00 summer time) counts as two days (N-01). The model has no learner time zone yet; T-204 evaluates a minimum gap between qualifying successes or the learner's local day.
 - *Level pooling.* The posterior pools all levels, and the level condition needs only one current success at level ≥ `solidMinLevel`. Many easy successes plus one level-3 success can reach `solid` while most level-3 attempts fail (N-02). T-204 evaluates a level-aware condition (for example a separate posterior over level ≥ `solidMinLevel` attempts).
 - *`struggling` can hide a recent turn-around*, because the posterior pools the last weeks (N-03). T-204 evaluates a recency signal; T-205 shows the recent run next to the state.
-- *Time-driven changes.* A `solid` skill can drop to `practising` with no new attempt, when its level-3 evidence ages below `solidLevelMinWeight` (about 42 days for notebook, 26 for self). T-205 must attribute such changes to ageing, not to an attempt (N-06, PR-21).
+- *Time-driven changes.* A `solid` skill can drop to `practising` with no new attempt, in three ways: its level-3 evidence ages below `solidLevelMinWeight` (about 42 days for notebook, 26 for self), its second day ages below it, or `lo` falls as the weights decay. T-205 must attribute such changes to ageing, not to an attempt (N-06, AUD-TASK-0020 L10-05, PR-21).
+- *Delayed retrieval does not count as spacing.* Only successes above the floor count as days, so a success after a long gap (for example level-3 work 45 days ago and again today) gives one day; self-marked practice about monthly can never reach two days. T-204 evaluates a gap-based spacing rule that lets an older success provide spacing but not currency, without letting a weight-0 success count (AUD-TASK-0020 L10-04).
+- *The count condition uses all independent successes*, including old ones below the floor; `lo` usually guards this (AUD-TASK-0020 L10-07, evaluated in T-204).
 
 An `unseen` skill reports the prior (mean 0.5, interval [0.05, 0.95]); a UI must show "no evidence yet", never "50%". Attributing a **change** of state to specific attempts (PR-21) is the planner/UI's job (T-205), using the evidence list.
 
@@ -98,7 +100,7 @@ interface LearnerModelConfig {
   solidMinMean: number;          // 0.7
   solidMinLower: number;         // 0.5, lower credible bound for solid
   solidMinDistinctDays: number;  // 2
-  solidLevelMinWeight: number;   // 0.25, decayed weight of the qualifying level ≥ solidMinLevel success
+  solidLevelMinWeight: number;   // 0.25, minimum decayed weight of a success that counts for the level and the day conditions
   strugglingMaxHi: number;       // 0.4, upper credible bound below which the skill is struggling
 }
 ```

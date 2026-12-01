@@ -44,7 +44,7 @@ export interface SkillCounts {
   readonly solutionViews: number;
   readonly failures: number;
   readonly maxIndependentLevel: number;
-  /** Distinct UTC days with an independent success. */
+  /** Distinct UTC days of current independent successes (decayed weight ≥ solidLevelMinWeight); can fall as evidence ages. */
   readonly independentDays: number;
 }
 

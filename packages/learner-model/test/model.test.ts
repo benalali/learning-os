@@ -199,6 +199,23 @@ describe("states (spec §5)", () => {
     const recent = one([...today, ev({ level: 1, t1: "2026-10-21T12:00:00Z" })]);
     expect(recent.counts.independentDays).toBe(2);
     expect(recent.state).toBe("solid");
+    // 43 days ago, weight 0.242 < 0.25: no longer a second day (AUD-TASK-0019 Q10-03).
+    const aged = one([...today, ev({ level: 1, t1: "2026-10-19T12:00:00Z" })]);
+    expect(aged.counts.independentDays).toBe(1);
+    expect(aged.state).toBe("practising");
+  });
+  it("pins the day gate to solidLevelMinWeight at an exact weight", () => {
+    // Age 0 at NOW for the level-3 work; the second-day success is self (0.6) with no decay.
+    const evs = [...alone([3, 3, 3, 3], { t1: NOW }), ev({ level: 1, source: "self", t1: DAY1 })];
+    const cfg = { ...NODECAY, solidLevelMinWeight: 0.59 };
+    expect(one(evs, cfg).counts.independentDays).toBe(2);
+    expect(one(evs, { ...cfg, solidLevelMinWeight: 0.61 }).counts.independentDays).toBe(1);
+  });
+  it("buckets days by UTC date (a known v1 limitation, spec §5)", () => {
+    const night = [ev({ t1: "2026-11-30T23:50:00Z" }), ev({ t1: "2026-12-01T00:10:00Z" })];
+    expect(one(night, NODECAY).counts.independentDays).toBe(2);
+    const sameDay = [ev({ t1: "2026-12-01T00:10:00Z" }), ev({ t1: "2026-12-01T11:50:00Z" })];
+    expect(one(sameDay, NODECAY).counts.independentDays).toBe(1);
   });
   it("counts the original attempt day for a re-marked success", () => {
     const a = ev({ id: "ra", outcome: "failed", t1: DAY1 });
