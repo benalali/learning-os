@@ -6,16 +6,16 @@
 
 | Check | Status | Evidence |
 |---|---|---|
-| Unit tests (`python3 -m unittest discover -s tests`) | 52 pass | local run; CI on PR #1 |
+| Unit tests (`python3 -m unittest discover -s tests`) | 60 pass | local run; CI on PR #1 |
 | Project check (`scripts/check_project.py --since main`) | OK | local run; CI |
-| Audit chain (`audit_chain.py verify --strict`) | OK, 11 sealed records | local run; CI |
+| Audit chain (`audit_chain.py verify --strict`) | OK, 14 sealed records | local run; CI |
 | Append-only vs `main` (`check_append_only.py`) | OK | local run; CI |
 | Secret scan (gitleaks) | Pass on last CI run | CI on PR #1 |
 | Product code tests | N/A | No product code in repo yet (T-008 blocked) |
 
 ## Injected-violation demonstration (T-006, findings Q-12, Q2-11a)
 
-Run on a throw-away clone of `setup/foundation` at 0074d04 (`python3 scripts/demo/inject_violations.py <throw-away dir>` reproduces it). Case 2 reproduces AUD-TASK-0004 Q2-01: the PR is tested as a merge commit on the base, as GitHub does. 2a is the documented blind spot of the in-tree chain; 2b is the CI control that catches it.
+Run on a throw-away clone of `setup/foundation` at 0074d04 (`python3 scripts/demo/inject_violations.py` reproduces it and asserts every exit code; CI runs it on every push and PR). Case 2 reproduces AUD-TASK-0004 Q2-01: the PR is tested as a merge commit on the base, as GitHub does. 2a is the documented blind spot of the in-tree chain; 2b is the CI control that catches it.
 
 ```
 (clone of setup/foundation @ 0074d04)
@@ -52,6 +52,7 @@ PROJECT CHECK: FAIL
 | A re-verification (6e5d38e) | AUD-TASK-0003 | security-privacy-auditor (new instance) | FAIL (S2-01 High) |
 | A re-verification (6e5d38e) | AUD-TASK-0004 | code-quality-auditor (new instance) | FAIL (Q2-01 High) |
 | B (c693c10) | AUD-DAY-0001 | chief-auditor (generic agent) | FAIL (D-01 High: no approving Gate A; F-0022) |
-| A, third round | pending | must run as named agent types (F-0022) | — |
+| A round 3 (1d47e1e) | AUD-TASK-0005 | security-privacy-auditor (named type) | INCOMPLETE (connector reachability, founder decisions) |
+| A round 3 (1d47e1e) | AUD-TASK-0006 | code-quality-auditor (named type) | FAIL (Q3-01 High = F-0022) |
 
-Open findings: `governance/AUDIT_FINDINGS.md` (F-0001…F-0037).
+Open findings: `governance/AUDIT_FINDINGS.md` (F-0001…F-0045).

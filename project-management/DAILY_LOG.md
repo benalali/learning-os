@@ -54,3 +54,13 @@ Next: independent re-verification by new reviewers, then Gate B.
 - Orchestrator notes per audit (AUDIT_POLICY §2): AUD-TASK-0001/0002 — generic agents, tools inherited, snapshot not recorded (procedure did not exist yet). AUD-TASK-0003/0004 and AUD-DAY-0001 — generic agents with `isolation: worktree`, tools inherited; HEAD, remote refs and tracked files unchanged before/after; only harness worktree folders appeared.
 - Access to the founder's data (D-10): the iCloud folder "סיכומי שיעורים" was read through the device folder-access approval the founder granted in this project on 2026-12-01; the live artifact is the founder's own published artifact. Founder to confirm the scope (F-0037).
 - Blocking: F-0022 (Gate A must run as named agent types from a session that loads `.claude/agents/`), F-0001, F-0002. Nothing merged.
+
+---
+
+## 2026-12-01 (morning, same session)
+
+- 08:00 Israel time: batched decisions posted to the founder.
+- The project's agent types became available after a session restart, so Gate A round 3 ran as the **named, tool-restricted** auditors: AUD-TASK-0005 (security-privacy) INCOMPLETE, AUD-TASK-0006 (code-quality) FAIL. Both had only Read, Grep, Glob, Bash.
+- Orchestrator snapshot (`--ignored`, HEAD, ls-remote) before/after: unchanged apart from harness worktree folders.
+- Fixed in 5a07ff0: gh deny rules, hook gaps, merge/large-blob history scan, self-approval regression (F-0041), sealed-only and per-role Completed rule, demo rewritten and added to CI, 60 tests.
+- Remaining blockers are founder decisions: F-0022 connector residual risk (DE-0007), F-0033 T-004 wording, F-0001 visibility, F-0002 source export.
