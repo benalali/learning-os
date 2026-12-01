@@ -38,7 +38,7 @@ Knowledge graph = `skill` + `skill_prereq` + exercise/exam links in relational t
 
 ## 4. Learner model (v1 design)
 
-- Per skill: weighted Beta posterior with exponential forgetting (keeps the existing app's semantics), evidence weights by source and mode (PR-12), assisted outcomes capped at 0.5.
+- Per skill: weighted Beta posterior with exponential forgetting, evidence weights by source and mode (PR-12), assisted outcomes capped at 0.5. Normative detail: `docs/specs/LEARNER_MODEL_SPEC.md` (v1, `packages/learner-model`).
 - Separate counters: independent successes, assisted successes, failures, by level.
 - States derived by explicit rules (PR-20) and reported with uncertainty.
 - Retention scheduling per skill using an FSRS-style stability estimate once ≥200 reviews exist; until then, the existing interval heuristic.
